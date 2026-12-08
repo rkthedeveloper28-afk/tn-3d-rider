@@ -3,163 +3,198 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>TN Route Link 3D Bike Rider | RK Official</title>
+  <title>TN 3D Satellite & Street Bike Rider | RK Official</title>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
     body, html { width: 100%; height: 100%; overflow: hidden; background: #070b14; font-family: 'Segoe UI', system-ui, sans-serif; color: #fff; }
 
-    #map { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; }
+    #map { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; cursor: grab; }
+    #map:active { cursor: grabbing; }
 
-    .sky-blend {
+    /* Realistic Sky Dome & Drifting Clouds */
+    .sky-horizon {
       position: absolute;
       top: 0; left: 0; right: 0;
-      height: 34%;
-      background: linear-gradient(to bottom, rgba(14, 116, 144, 0.35), transparent);
+      height: 36%;
+      background: linear-gradient(to bottom, #1d4ed8 0%, rgba(56, 189, 248, 0.45) 45%, transparent 100%);
       pointer-events: none;
-      z-index: 4;
+      z-index: 3;
+      overflow: hidden;
+    }
+    .cloud {
+      position: absolute;
+      background: radial-gradient(ellipse at center, rgba(255,255,255,0.75) 0%, rgba(255,255,255,0.2) 55%, transparent 75%);
+      border-radius: 50%;
+      filter: blur(6px);
+      animation: driftClouds linear infinite;
+    }
+    .cloud.c1 { width: 260px; height: 55px; top: 14px; left: -280px; animation-duration: 55s; }
+    .cloud.c2 { width: 340px; height: 68px; top: 38px; left: -360px; animation-duration: 78s; animation-delay: -20s; }
+    .cloud.c3 { width: 210px; height: 46px; top: 22px; left: -240px; animation-duration: 64s; animation-delay: -40s; }
+    @keyframes driftClouds {
+      from { transform: translateX(0); }
+      to { transform: translateX(calc(100vw + 420px)); }
     }
 
-    /* Top Route Link Input Bar */
+    /* 3D Bike Visuals (Shown in Chase, Side, Front, Top Cameras) */
+    #bike-3d-rig {
+      position: absolute;
+      top: 60%; left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 10;
+      pointer-events: none;
+      transition: transform 0.08s ease-out;
+      display: none;
+    }
+    .bike-shadow {
+      width: 34px; height: 64px;
+      background: rgba(0, 0, 0, 0.55);
+      border-radius: 50%;
+      filter: blur(6px);
+      position: absolute;
+      top: 10px; left: 50%;
+      transform: translateX(-50%);
+    }
+
+    /* First-Person Handlebar Cockpit (Shown in POV Camera) */
+    .cockpit {
+      position: absolute;
+      bottom: -8px; left: 50%;
+      transform: translateX(-50%);
+      width: min(560px, 98vw);
+      z-index: 12;
+      pointer-events: none;
+      transition: transform 0.08s ease-out;
+    }
+
+    /* Top Route Bar & Feature Pills */
     .top-hud {
       position: absolute;
-      top: 12px; left: 12px; right: 12px;
+      top: 10px; left: 10px; right: 10px;
       z-index: 20;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
       pointer-events: none;
     }
     .link-bar {
       display: flex;
       gap: 6px;
-      background: rgba(12, 18, 32, 0.92);
+      background: rgba(10, 15, 28, 0.92);
       border: 1px solid rgba(0, 255, 204, 0.45);
-      padding: 6px;
-      border-radius: 14px;
+      padding: 5px;
+      border-radius: 12px;
       backdrop-filter: blur(10px);
       pointer-events: auto;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
     }
     .link-bar input {
       flex: 1;
-      background: rgba(255, 255, 255, 0.06);
+      background: rgba(255, 255, 255, 0.07);
       border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 10px;
+      border-radius: 8px;
       color: #fff;
-      padding: 8px 11px;
+      padding: 7px 10px;
       font-size: 12px;
       outline: none;
     }
-    .link-bar input::placeholder { color: #94a3b8; }
     .link-bar button {
       background: #00ffcc;
       color: #051014;
       border: none;
-      border-radius: 10px;
-      padding: 0 14px;
+      border-radius: 8px;
+      padding: 0 12px;
       font-weight: 800;
-      font-size: 12px;
+      font-size: 11px;
       cursor: pointer;
-      white-space: nowrap;
     }
 
-    .presets {
+    .toolbar {
       display: flex;
       gap: 6px;
       overflow-x: auto;
       pointer-events: auto;
       scrollbar-width: none;
     }
-    .presets::-webkit-scrollbar { display: none; }
-    .preset-btn {
-      background: rgba(12, 18, 32, 0.88);
-      border: 1px solid rgba(0, 255, 204, 0.35);
-      color: #e2e8f0;
-      padding: 6px 12px;
-      border-radius: 20px;
+    .toolbar::-webkit-scrollbar { display: none; }
+    .tool-chip {
+      background: rgba(10, 15, 28, 0.9);
+      border: 1px solid rgba(0, 255, 204, 0.4);
+      color: #f1f5f9;
+      padding: 6px 11px;
+      border-radius: 18px;
       font-size: 11px;
-      font-weight: 600;
+      font-weight: 700;
       white-space: nowrap;
       cursor: pointer;
     }
-    .preset-btn.active, .preset-btn:hover { background: #00ffcc; color: #051014; }
+    .tool-chip.active { background: #00ffcc; color: #051014; }
 
-    /* Turn-by-Turn Navigation Banner */
+    /* Turn & Progress Banner */
     .nav-banner {
       position: absolute;
-      top: 96px; left: 12px; right: 12px;
-      max-width: 460px;
+      top: 90px; left: 10px; right: 10px;
+      max-width: 480px;
       margin: 0 auto;
-      z-index: 20;
+      z-index: 18;
       background: rgba(6, 78, 59, 0.92);
       border: 1px solid #34d399;
-      border-radius: 14px;
-      padding: 9px 14px;
+      border-radius: 12px;
+      padding: 7px 12px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       backdrop-filter: blur(8px);
       pointer-events: auto;
     }
-    .nav-instruction { font-size: 13px; font-weight: 800; color: #fff; }
-    .nav-sub { font-size: 11px; color: #a7f3d0; }
-    .auto-btn {
-      background: #0f172a;
-      border: 1px solid #00ffcc;
+    .nav-instruction { font-size: 12px; font-weight: 800; color: #fff; }
+    .nav-sub { font-size: 10px; color: #a7f3d0; }
+    .progress-pill {
+      background: #022c22;
+      border: 1px solid #34d399;
       color: #00ffcc;
-      padding: 6px 10px;
+      padding: 4px 9px;
       border-radius: 10px;
       font-size: 11px;
       font-weight: 800;
-      cursor: pointer;
       white-space: nowrap;
     }
-    .auto-btn.on { background: #00ffcc; color: #051014; }
 
-    /* Bottom-Left Route Radar Mini-Map */
+    /* Digital Speedometer */
+    .speed-cluster {
+      position: absolute;
+      bottom: 86px; left: 50%;
+      transform: translateX(-50%);
+      z-index: 16;
+      background: radial-gradient(circle, #0f172a 60%, #020617 100%);
+      border: 2px solid #00ffcc;
+      border-radius: 14px;
+      padding: 5px 16px;
+      text-align: center;
+      box-shadow: 0 0 15px rgba(0, 255, 204, 0.45);
+      pointer-events: none;
+    }
+    .speed-num { font-size: 20px; font-weight: 900; color: #00ffcc; line-height: 1; }
+    .speed-unit { font-size: 9px; color: #94a3b8; letter-spacing: 1px; }
+
+    /* Mini-Map */
     #mini-map {
       position: absolute;
-      bottom: 94px; left: 14px;
-      width: 116px; height: 88px;
-      border-radius: 12px;
-      border: 2px solid rgba(0, 255, 204, 0.8);
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65);
+      bottom: 88px; left: 12px;
+      width: 104px; height: 78px;
+      border-radius: 10px;
+      border: 2px solid rgba(0, 255, 204, 0.75);
       z-index: 18;
       overflow: hidden;
       background: #0f172a;
     }
 
-    /* First-Person Bike Cockpit */
-    .cockpit {
-      position: absolute;
-      bottom: -8px; left: 50%;
-      transform: translateX(-50%);
-      width: min(560px, 98vw);
-      z-index: 15;
-      pointer-events: none;
-      transition: transform 0.08s ease-out;
-    }
-    .speed-cluster {
-      position: absolute;
-      bottom: 58px; left: 50%;
-      transform: translateX(-50%);
-      background: radial-gradient(circle, #0f172a 60%, #020617 100%);
-      border: 2px solid #00ffcc;
-      border-radius: 16px;
-      padding: 6px 18px;
-      text-align: center;
-      box-shadow: 0 0 16px rgba(0, 255, 204, 0.45);
-    }
-    .speed-num { font-size: 22px; font-weight: 900; color: #00ffcc; line-height: 1; }
-    .speed-unit { font-size: 9px; color: #94a3b8; letter-spacing: 1px; }
-
     /* Controls */
     .controls {
       position: absolute;
-      bottom: 14px; left: 14px; right: 14px;
+      bottom: 12px; left: 12px; right: 12px;
       z-index: 25;
       display: flex;
       justify-content: space-between;
@@ -167,7 +202,7 @@
     }
     .ctrl-group { display: flex; gap: 10px; pointer-events: auto; }
     .ctrl-btn {
-      width: 58px; height: 58px;
+      width: 56px; height: 56px;
       border-radius: 50%;
       background: rgba(15, 23, 42, 0.88);
       border: 2px solid rgba(0, 255, 204, 0.5);
@@ -183,46 +218,91 @@
     .ctrl-btn:active, .ctrl-btn.pressed { background: #00ffcc; color: #051014; }
     .btn-gas { border-color: #22c55e; }
     .btn-brake { border-color: #ef4444; }
+
+    /* Modals (Garage & Resume Saved Ride) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.82);
+      backdrop-filter: blur(8px);
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-card {
+      background: #0f172a;
+      border: 1px solid #00ffcc;
+      border-radius: 16px;
+      padding: 18px;
+      width: 100%;
+      max-width: 390px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7);
+    }
+    .modal-title { font-size: 16px; font-weight: 800; color: #00ffcc; margin-bottom: 6px; }
+    .modal-desc { font-size: 12px; color: #cbd5e1; margin-bottom: 14px; line-height: 1.45; }
+    .bike-list { display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow-y: auto; margin-bottom: 12px; }
+    .bike-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 8px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    .bike-item.selected { border-color: #00ffcc; background: rgba(0, 255, 204, 0.14); }
+    .custom-form { display: flex; flex-direction: column; gap: 7px; border-top: 1px solid rgba(255,255,255,0.12); padding-top: 10px; }
+    .custom-form input {
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.18);
+      color: #fff;
+      padding: 7px 9px;
+      border-radius: 8px;
+      font-size: 12px;
+    }
+    .btn-row { display: flex; gap: 8px; margin-top: 10px; }
+    .btn-primary { flex: 1; background: #00ffcc; color: #051014; border: none; padding: 9px; border-radius: 10px; font-weight: 800; font-size: 12px; cursor: pointer; }
+    .btn-secondary { flex: 1; background: #1e293b; color: #f8fafc; border: 1px solid #475569; padding: 9px; border-radius: 10px; font-weight: 700; font-size: 12px; cursor: pointer; }
   </style>
 </head>
 <body>
 
   <div id="map"></div>
-  <div class="sky-blend"></div>
+
+  <!-- Sky & Clouds -->
+  <div class="sky-horizon">
+    <div class="cloud c1"></div>
+    <div class="cloud c2"></div>
+    <div class="cloud c3"></div>
+  </div>
+
   <div id="mini-map"></div>
 
-  <!-- Top Link Input & Quick Routes -->
-  <div class="top-hud">
-    <div class="link-bar">
-      <input type="text" id="route-input" placeholder="Paste Google Maps /dir/ link or type 'Tiruvallur to Pulicat'..." />
-      <button id="load-route-btn">START RIDE</button>
-    </div>
-    <div class="presets">
-      <button class="preset-btn active" data-from="Tiruvallur, Tamil Nadu" data-to="Pulicat, Tamil Nadu">Tiruvallur ➔ Pulicat</button>
-      <button class="preset-btn" data-from="Tiruvallur, Tamil Nadu" data-to="Chennai Central, Tamil Nadu">Tiruvallur ➔ Chennai</button>
-      <button class="preset-btn" data-from="Mettupalayam, Tamil Nadu" data-to="Ooty, Tamil Nadu">Mettupalayam ➔ Ooty Ghat</button>
-      <button class="preset-btn" data-from="Karavalli, Tamil Nadu" data-to="Kolli Hills, Tamil Nadu">Kolli Hills 70 Bends</button>
-    </div>
+  <!-- External 3D Bike Visual (For Chase, Front, Left, Right, Top Cameras) -->
+  <div id="bike-3d-rig">
+    <div class="bike-shadow"></div>
+    <svg id="bike-svg" width="52" height="82" viewBox="0 0 64 100">
+      <rect x="25" y="68" width="14" height="24" rx="5" fill="#111" stroke="#333" stroke-width="2"/>
+      <rect x="38" y="62" width="5" height="22" rx="2" fill="#94a3b8"/>
+      <path id="bike-body-color" d="M22 36 L42 36 L39 72 L25 72 Z" fill="#00ffcc"/>
+      <ellipse id="bike-tank-color" cx="32" cy="44" rx="11" ry="13" fill="#0f172a" stroke="#00ffcc" stroke-width="2"/>
+      <ellipse cx="32" cy="54" rx="13" ry="8" fill="#1e293b"/>
+      <circle cx="32" cy="48" r="8" fill="#f8fafc" stroke="#00ffcc" stroke-width="2"/>
+      <rect x="14" y="29" width="36" height="4" rx="2" fill="#cbd5e1"/>
+      <rect x="27" y="8" width="10" height="22" rx="4" fill="#111" stroke="#333" stroke-width="2"/>
+      <polygon points="28,8 36,8 44,-14 20,-14" fill="rgba(255,255,200,0.3)"/>
+    </svg>
   </div>
 
-  <!-- Live Turn-by-Turn Navigation HUD -->
-  <div class="nav-banner">
-    <div>
-      <div class="nav-instruction" id="nav-step">Loading route...</div>
-      <div class="nav-sub" id="nav-dist">Remaining: -- km</div>
-    </div>
-    <button class="auto-btn on" id="auto-steer-btn">AUTO-STEER: ON</button>
-  </div>
-
-  <!-- First-Person Bike Cockpit -->
+  <!-- First-Person POV Cockpit -->
   <div class="cockpit" id="cockpit">
-    <div class="speed-cluster">
-      <div class="speed-num" id="hud-speed">0</div>
-      <div class="speed-unit">KM/H</div>
-    </div>
-    <svg viewBox="0 0 600 130" width="100%" height="120">
+    <svg viewBox="0 0 600 130" width="100%" height="115">
       <path d="M 40 95 Q 160 65 300 72 Q 440 65 560 95" stroke="#1e293b" stroke-width="18" fill="none" stroke-linecap="round"/>
-      <path d="M 40 95 Q 160 65 300 72 Q 440 65 560 95" stroke="#475569" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <path id="pov-bar-accent" d="M 40 95 Q 160 65 300 72 Q 440 65 560 95" stroke="#00ffcc" stroke-width="5" fill="none" stroke-linecap="round"/>
       <rect x="20" y="84" width="68" height="22" rx="8" fill="#0f172a" stroke="#00ffcc" stroke-width="2" transform="rotate(-12 54 95)"/>
       <rect x="512" y="84" width="68" height="22" rx="8" fill="#0f172a" stroke="#00ffcc" stroke-width="2" transform="rotate(12 546 95)"/>
       <line x1="85" y1="82" x2="25" y2="74" stroke="#cbd5e1" stroke-width="4" stroke-linecap="round"/>
@@ -230,6 +310,37 @@
     </svg>
   </div>
 
+  <!-- Digital Speedometer -->
+  <div class="speed-cluster">
+    <div class="speed-num" id="hud-speed">0</div>
+    <div class="speed-unit" id="hud-bike-name">R15 V4 • KM/H</div>
+  </div>
+
+  <!-- Top Controls -->
+  <div class="top-hud">
+    <div class="link-bar">
+      <input type="text" id="route-input" placeholder="Paste Google Maps /dir/ link or 'Tiruvallur to Pulicat'..." />
+      <button id="load-route-btn">GO</button>
+    </div>
+    <div class="toolbar">
+      <button class="tool-chip active" id="map-mode-btn">🛰️ SATELLITE: ON</button>
+      <button class="tool-chip" id="cam-btn">🎥 CAM: 1. POV COCKPIT</button>
+      <button class="tool-chip" id="garage-btn">🏍️ GARAGE</button>
+      <button class="tool-chip" id="reset-cam-btn">🧭 RESET VIEW</button>
+      <button class="tool-chip active" id="auto-steer-btn">AUTO-STEER: ON</button>
+    </div>
+  </div>
+
+  <!-- Navigation & Progress -->
+  <div class="nav-banner">
+    <div>
+      <div class="nav-instruction" id="nav-step">Ready: Tiruvallur ➔ Pulicat</div>
+      <div class="nav-sub" id="nav-dist">Drag screen anytime for Free Camera Rotation</div>
+    </div>
+    <div class="progress-pill" id="nav-pct">0%</div>
+  </div>
+
+  <!-- Riding Controls -->
   <div class="controls">
     <div class="ctrl-group">
       <button class="ctrl-btn" id="btn-left">◀</button>
@@ -241,87 +352,356 @@
     </div>
   </div>
 
-  <script>
-    const START_COORDS = [79.9089, 13.1438]; // Tiruvallur
+  <!-- Bike Garage Modal -->
+  <div class="modal-backdrop" id="garage-modal">
+    <div class="modal-card">
+      <div class="modal-title">🏍️ Select or Add Favourite Bike</div>
+      <div class="modal-desc">Choose a default bike or create your own custom ride to save in your garage.</div>
+      <div class="bike-list" id="bike-list"></div>
+      <div class="custom-form">
+        <input type="text" id="custom-bike-name" placeholder="Favourite Bike Name (e.g. Yamaha MT-15)" />
+        <div style="display:flex; gap:6px;">
+          <input type="number" id="custom-bike-speed" placeholder="Top Speed (km/h)" value="145" style="flex:1;" />
+          <input type="color" id="custom-bike-color" value="#ff3b30" style="width:48px; height:32px; padding:2px;" />
+        </div>
+        <button class="btn-primary" id="save-custom-bike">+ Add Favourite Bike</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn-secondary" id="close-garage">Done</button>
+      </div>
+    </div>
+  </div>
 
-    // 1. 3D Street-Level Map (Zero API Key)
+  <!-- Saved Progress Resume / Close Modal -->
+  <div class="modal-backdrop" id="resume-modal">
+    <div class="modal-card">
+      <div class="modal-title">💾 Saved Ride Found (<span id="saved-pct-label">0%</span>)</div>
+      <div class="modal-desc" id="saved-route-desc">You have an unfinished ride saved. Would you like to continue from where you stopped or close and start fresh?</div>
+      <div class="btn-row">
+        <button class="btn-primary" id="resume-yes-btn">▶ Continue Ride</button>
+        <button class="btn-secondary" id="resume-no-btn">✖ Close (Start New)</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SAVE_KEY = 'rk_tn_bike_rider_save_v1';
+    const BIKES_KEY = 'rk_tn_bike_garage_v1';
+
+    // Default Bikes + Saved User Favourite Bikes
+    const defaultBikes = [
+      { id: 'r15', name: 'Yamaha R15 V4', maxSpeed: 145, color: '#00ffcc' },
+      { id: 're350', name: 'Classic 350', maxSpeed: 115, color: '#f59e0b' },
+      { id: 'himalayan', name: 'Himalayan 450', maxSpeed: 135, color: '#38bdf8' },
+      { id: 'duke390', name: 'KTM Duke 390', maxSpeed: 165, color: '#f97316' }
+    ];
+    let garageBikes = JSON.parse(localStorage.getItem(BIKES_KEY) || 'null') || defaultBikes;
+    let activeBike = garageBikes[0];
+
+    // 6 Camera Presets
+    const cameraModes = [
+      { name: '1. POV COCKPIT', pitch: 82, zoom: 19.3, bearingOffset: 0, showPov: true, bikeRot: 0 },
+      { name: '2. CHASE BEHIND', pitch: 72, zoom: 18.5, bearingOffset: 0, showPov: false, bikeRot: 0 },
+      { name: '3. FRONT VIEW', pitch: 74, zoom: 18.7, bearingOffset: 180, showPov: false, bikeRot: 180 },
+      { name: '4. LEFT SIDE', pitch: 75, zoom: 18.8, bearingOffset: 90, showPov: false, bikeRot: -90 },
+      { name: '5. RIGHT SIDE', pitch: 75, zoom: 18.8, bearingOffset: -90, showPov: false, bikeRot: 90 },
+      { name: '6. TOP SATELLITE', pitch: 15, zoom: 17.6, bearingOffset: 0, showPov: false, bikeRot: 0 }
+    ];
+    let camIdx = 0;
+    let freeYawOffset = 0;
+    let freePitchOffset = 0;
+    let isSatelliteOn = true;
+    let autoSteer = true;
+
+    // Route & Bike State
+    let originName = 'Tiruvallur, Tamil Nadu';
+    let destName = 'Pulicat, Tamil Nadu';
+    let routeCoords = [];
+    let routeSteps = [];
+    let currentIndex = 0;
+    let totalRouteKm = 0;
+    let coveredKm = 0;
+
+    const bike = { lat: 13.1438, lng: 79.9089, bearing: 45, speed: 0 };
+    const keys = { up: false, down: false, left: false, right: false };
+
+    // Initialize Map with Satellite Layer + 3D Terrain
     const map = new maplibregl.Map({
       container: 'map',
-      center: START_COORDS,
-      zoom: 19.1,
-      pitch: 81,
+      center: [bike.lng, bike.lat],
+      zoom: 19.3,
+      pitch: 82,
       bearing: 45,
-      interactive: false,
-      style: 'https://tiles.openfreemap.org/styles/liberty'
+      interactive: false, // Handled by custom Free-Rotation drag + bike engine
+      style: {
+        version: 8,
+        sources: {
+          satellite: {
+            type: 'raster',
+            tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+            tileSize: 256
+          },
+          streets: {
+            type: 'raster',
+            tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+            tileSize: 256
+          },
+          awsDem: {
+            type: 'raster-dem',
+            tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
+            encoding: 'terrarium',
+            tileSize: 256,
+            maxzoom: 15
+          }
+        },
+        layers: [
+          { id: 'street-base', type: 'raster', source: 'streets' },
+          { id: 'satellite-base', type: 'raster', source: 'satellite', paint: { 'raster-opacity': 1 } }
+        ],
+        terrain: { source: 'awsDem', exaggeration: 1.35 }
+      }
     });
 
-    // Mini-Map Radar
     const miniMap = new maplibregl.Map({
       container: 'mini-map',
-      center: START_COORDS,
+      center: [bike.lng, bike.lat],
       zoom: 13,
       interactive: false,
       style: {
         version: 8,
-        sources: {
-          osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256 }
-        },
+        sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256 } },
         layers: [{ id: 'osm', type: 'raster', source: 'osm' }]
       }
     });
-
     const markerEl = document.createElement('div');
-    markerEl.style.cssText = 'width:12px;height:12px;background:#00ffcc;border:2px solid #000;border-radius:50%;box-shadow:0 0 8px #00ffcc;';
-    const miniMarker = new maplibregl.Marker({ element: markerEl }).setLngLat(START_COORDS).addTo(miniMap);
+    markerEl.style.cssText = 'width:11px;height:11px;background:#00ffcc;border:2px solid #000;border-radius:50%;';
+    const miniMarker = new maplibregl.Marker({ element: markerEl }).setLngLat([bike.lng, bike.lat]).addTo(miniMap);
 
-    // Synthesized Engine Audio
-    let audioCtx = null, osc = null, gainNode = null;
-    function updateEngineSound(speed) {
-      if (speed > 1 && !audioCtx) {
-        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        osc = audioCtx.createOscillator();
-        gainNode = audioCtx.createGain();
-        osc.type = 'sawtooth';
-        osc.frequency.value = 45;
-        gainNode.gain.value = 0.04;
-        osc.connect(gainNode);
-        gainNode.connect(audioCtx.destination);
-        osc.start();
+    // Free Camera Rotation (Drag Mouse or Touch Anywhere on Map)
+    let isDraggingCam = false, dragStartX = 0, dragStartY = 0;
+    const mapEl = document.getElementById('map');
+    mapEl.addEventListener('pointerdown', e => {
+      isDraggingCam = true;
+      dragStartX = e.clientX;
+      dragStartY = e.clientY;
+    });
+    window.addEventListener('pointermove', e => {
+      if (!isDraggingCam) return;
+      const dx = e.clientX - dragStartX;
+      const dy = e.clientY - dragStartY;
+      dragStartX = e.clientX;
+      dragStartY = e.clientY;
+      freeYawOffset = (freeYawOffset + dx * 0.45) % 360;
+      freePitchOffset = Math.max(-45, Math.min(10, freePitchOffset - dy * 0.25));
+    });
+    window.addEventListener('pointerup', () => { isDraggingCam = false; });
+
+    document.getElementById('reset-cam-btn').onclick = () => {
+      freeYawOffset = 0;
+      freePitchOffset = 0;
+    };
+
+    // Toggle Satellite vs Street Map
+    document.getElementById('map-mode-btn').onclick = function () {
+      isSatelliteOn = !isSatelliteOn;
+      this.textContent = isSatelliteOn ? '🛰️ SATELLITE: ON' : '🗺️ STREET MAP: ON';
+      this.classList.toggle('active', isSatelliteOn);
+      if (map.getLayer('satellite-base')) {
+        map.setPaintProperty('satellite-base', 'raster-opacity', isSatelliteOn ? 1 : 0);
       }
-      if (audioCtx && osc && gainNode) {
-        osc.frequency.setTargetAtTime(42 + speed * 1.35, audioCtx.currentTime, 0.08);
-        gainNode.gain.setTargetAtTime(speed > 1 ? 0.05 : 0.005, audioCtx.currentTime, 0.1);
-      }
+    };
+
+    // Cycle 6 Camera Angles
+    function applyCameraMode() {
+      const cam = cameraModes[camIdx];
+      freeYawOffset = 0;
+      freePitchOffset = 0;
+      document.getElementById('cam-btn').textContent = `🎥 CAM: ${cam.name}`;
+      document.getElementById('cockpit').style.display = cam.showPov ? 'block' : 'none';
+      document.getElementById('bike-3d-rig').style.display = cam.showPov ? 'none' : 'block';
+    }
+    document.getElementById('cam-btn').onclick = () => {
+      camIdx = (camIdx + 1) % cameraModes.length;
+      applyCameraMode();
+    };
+
+    // Bike Garage Logic
+    function applyBikeStats(b) {
+      activeBike = b;
+      document.getElementById('hud-bike-name').textContent = `${b.name.toUpperCase()} • KM/H`;
+      document.getElementById('bike-body-color').setAttribute('fill', b.color);
+      document.getElementById('bike-tank-color').setAttribute('stroke', b.color);
+      document.getElementById('pov-bar-accent').setAttribute('stroke', b.color);
     }
 
-    // Route State
-    let routeCoords = []; // Array of [lng, lat]
-    let routeSteps = [];  // Turn-by-turn instructions
-    let currentIndex = 0;
-    let totalRouteKm = 0;
-    let coveredKm = 0;
-    let autoSteer = true;
+    function renderGarage() {
+      const list = document.getElementById('bike-list');
+      list.innerHTML = '';
+      garageBikes.forEach(b => {
+        const div = document.createElement('div');
+        div.className = 'bike-item' + (b.id === activeBike.id ? ' selected' : '');
+        div.innerHTML = `<span><strong style="color:${b.color}">●</strong> ${b.name}</span><span>Top: ${b.maxSpeed} km/h</span>`;
+        div.onclick = () => {
+          applyBikeStats(b);
+          renderGarage();
+          saveProgress();
+        };
+        list.appendChild(div);
+      });
+    }
 
-    const bike = { lat: 13.1438, lng: 79.9089, bearing: 45, speed: 0, maxSpeed: 140 };
-    const keys = { up: false, down: false, left: false, right: false };
+    document.getElementById('garage-btn').onclick = () => {
+      renderGarage();
+      document.getElementById('garage-modal').style.display = 'flex';
+    };
+    document.getElementById('close-garage').onclick = () => {
+      document.getElementById('garage-modal').style.display = 'none';
+    };
+    document.getElementById('save-custom-bike').onclick = () => {
+      const name = document.getElementById('custom-bike-name').value.trim();
+      const spd = Math.max(60, Math.min(240, parseInt(document.getElementById('custom-bike-speed').value) || 140));
+      const color = document.getElementById('custom-bike-color').value;
+      if (!name) return;
+      const newBike = { id: 'custom_' + Date.now(), name, maxSpeed: spd, color };
+      garageBikes.push(newBike);
+      localStorage.setItem(BIKES_KEY, JSON.stringify(garageBikes));
+      applyBikeStats(newBike);
+      renderGarage();
+      document.getElementById('custom-bike-name').value = '';
+    };
 
     document.getElementById('auto-steer-btn').onclick = function () {
       autoSteer = !autoSteer;
       this.textContent = autoSteer ? 'AUTO-STEER: ON' : 'AUTO-STEER: OFF';
-      this.classList.toggle('on', autoSteer);
+      this.classList.toggle('active', autoSteer);
+    };
+
+    // Save & Resume System (e.g., 70% Complete)
+    function saveProgress() {
+      if (routeCoords.length < 2) return;
+      const pct = Math.min(100, Math.round((currentIndex / (routeCoords.length - 1)) * 100));
+      const payload = {
+        originName,
+        destName,
+        currentIndex,
+        coveredKm,
+        pct,
+        bikeId: activeBike.id
+      };
+      localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+    }
+
+    // Geometry Helpers
+    function haversineKm(lat1, lng1, lat2, lng2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLng = (lng2 - lng1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function calcBearing(lat1, lng1, lat2, lng2) {
+      const y = Math.sin((lng2 - lng1) * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180);
+      const x = Math.cos(lat1 * Math.PI / 180) * Math.sin(lat2 * Math.PI / 180) -
+                Math.sin(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.cos((lng2 - lng1) * Math.PI / 180);
+      return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+    }
+
+    function angleDiff(a, b) {
+      return ((b - a + 540) % 360) - 180;
+    }
+
+    function parseInputString(raw) {
+      const text = raw.trim();
+      if (!text) return null;
+      if (text.includes('google.') && text.includes('/dir/')) {
+        try {
+          const urlObj = new URL(text.startsWith('http') ? text : 'https://' + text);
+          const parts = urlObj.pathname.split('/dir/')[1].split('/').filter(p => p && !p.startsWith('@') && !p.startsWith('data='));
+          if (parts.length >= 2) {
+            return {
+              origin: decodeURIComponent(parts[0]).replace(/\+/g, ' '),
+              dest: decodeURIComponent(parts[1]).replace(/\+/g, ' ')
+            };
+          }
+        } catch (e) {}
+      }
+      const splitMatch = text.split(/\s+to\s+|\s*->\s*|\s*➔\s*/i);
+      if (splitMatch.length >= 2) return { origin: splitMatch[0].trim(), dest: splitMatch[1].trim() };
+      return null;
+    }
+
+    async function geocodePlace(place) {
+      const coordMatch = place.match(/^(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)$/);
+      if (coordMatch) return { lat: parseFloat(coordMatch[1]), lng: parseFloat(coordMatch[2]) };
+      const query = place.toLowerCase().includes('tamil nadu') ? place : `${place}, Tamil Nadu, India`;
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`);
+      const data = await res.json();
+      if (data && data.length > 0) return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
+      return null;
+    }
+
+    async function buildRoute(fromStr, toStr, resumeIndex = 0, resumeKm = 0) {
+      originName = fromStr;
+      destName = toStr;
+      const navStep = document.getElementById('nav-step');
+      navStep.textContent = `Loading route: ${fromStr} ➔ ${toStr}...`;
+      bike.speed = 0;
+
+      try {
+        const [start, end] = await Promise.all([geocodePlace(fromStr), geocodePlace(toStr)]);
+        if (!start || !end) {
+          navStep.textContent = 'Location not found. Try "Tiruvallur to Pulicat".';
+          return;
+        }
+        const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${start.lng},${start.lat};${end.lng},${end.lat}?overview=full&geometries=geojson&steps=true`);
+        const json = await res.json();
+        if (!json.routes || json.routes.length === 0) return;
+
+        const route = json.routes[0];
+        routeCoords = route.geometry.coordinates;
+        totalRouteKm = route.distance / 1000;
+        currentIndex = Math.min(resumeIndex, routeCoords.length - 2);
+        coveredKm = resumeKm;
+
+        routeSteps = [];
+        if (route.legs && route.legs[0] && route.legs[0].steps) {
+          for (const s of route.legs[0].steps) {
+            const roadName = s.name ? ` onto ${s.name}` : '';
+            routeSteps.push({
+              lat: s.maneuver.location[1],
+              lng: s.maneuver.location[0],
+              text: s.maneuver.type === 'arrive' ? `🏁 Arrived at ${toStr}` : `${(s.maneuver.modifier || s.maneuver.type).toUpperCase()}${roadName}`
+            });
+          }
+        }
+
+        const geo = { type: 'Feature', geometry: { type: 'LineString', coordinates: routeCoords } };
+        if (map.getSource('planned-route')) map.getSource('planned-route').setData(geo);
+
+        bike.lng = routeCoords[currentIndex][0];
+        bike.lat = routeCoords[currentIndex][1];
+        if (currentIndex + 1 < routeCoords.length) {
+          bike.bearing = calcBearing(bike.lat, bike.lng, routeCoords[currentIndex + 1][1], routeCoords[currentIndex + 1][0]);
+        }
+
+        const pct = Math.round((currentIndex / (routeCoords.length - 1)) * 100);
+        document.getElementById('nav-pct').textContent = `${pct}%`;
+        navStep.textContent = `${fromStr} ➔ ${toStr} (Hold ▲ / W)`;
+        document.getElementById('nav-dist').textContent = `Total: ${totalRouteKm.toFixed(1)} km • Drag screen to look around`;
+        miniMap.jumpTo({ center: [bike.lng, bike.lat], zoom: 13 });
+        miniMarker.setLngLat([bike.lng, bike.lat]);
+      } catch (e) {
+        navStep.textContent = 'Route network error — tap GO again.';
+      }
+    }
+
+    document.getElementById('load-route-btn').onclick = () => {
+      const parsed = parseInputString(document.getElementById('route-input').value);
+      if (parsed) buildRoute(parsed.origin, parsed.dest, 0, 0);
     };
 
     map.on('load', () => {
-      map.addSource('aws-dem', {
-        type: 'raster-dem',
-        tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
-        encoding: 'terrarium',
-        tileSize: 256,
-        maxzoom: 15
-      });
-      map.setTerrain({ source: 'aws-dem', exaggeration: 1.3 });
-
-      // Highlighted Highway Asphalt & Glowing Path
       map.addSource('planned-route', {
         type: 'geojson',
         data: { type: 'Feature', geometry: { type: 'LineString', coordinates: [] } }
@@ -330,186 +710,46 @@
         id: 'route-asphalt',
         type: 'line',
         source: 'planned-route',
-        paint: { 'line-color': '#0f172a', 'line-width': 20, 'line-opacity': 0.92 }
+        paint: { 'line-color': '#0f172a', 'line-width': 18, 'line-opacity': 0.85 }
       });
       map.addLayer({
-        id: 'route-neon-guide',
+        id: 'route-neon',
         type: 'line',
         source: 'planned-route',
-        paint: { 'line-color': '#00ffcc', 'line-width': 4, 'line-opacity': 0.9 }
+        paint: { 'line-color': '#00ffcc', 'line-width': 4, 'line-opacity': 0.95 }
       });
 
-      miniMap.on('load', () => {
-        miniMap.addSource('mini-route', {
-          type: 'geojson',
-          data: { type: 'Feature', geometry: { type: 'LineString', coordinates: [] } }
-        });
-        miniMap.addLayer({
-          id: 'mini-route-line',
-          type: 'line',
-          source: 'mini-route',
-          paint: { 'line-color': '#0284c7', 'line-width': 4 }
-        });
-      });
+      // Check for Saved Game Progress on Startup
+      const savedRaw = localStorage.getItem(SAVE_KEY);
+      if (savedRaw) {
+        const saved = JSON.parse(savedRaw);
+        const foundBike = garageBikes.find(b => b.id === saved.bikeId);
+        if (foundBike) applyBikeStats(foundBike);
 
-      // Default Load: Tiruvallur to Pulicat
-      buildRouteFromNames('Tiruvallur, Tamil Nadu', 'Pulicat, Tamil Nadu');
-    });
+        if (saved.pct > 0 && saved.pct < 100) {
+          document.getElementById('saved-pct-label').textContent = `${saved.pct}%`;
+          document.getElementById('saved-route-desc').textContent =
+            `Your ride from ${saved.originName} to ${saved.destName} is ${saved.pct}% complete. Continue from ${saved.pct}% or close to start a new ride?`;
+          document.getElementById('resume-modal').style.display = 'flex';
 
-    function haversineKm(lat1, lng1, lat2, lng2) {
-      const R = 6371;
-      const dLat = (lat2 - lat1) * Math.PI / 180;
-      const dLng = (lng2 - lng1) * Math.PI / 180;
-      const a = Math.sin(dLat / 2) ** 2 +
-                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-                Math.sin(dLng / 2) ** 2;
-      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    }
-
-    function calcBearing(lat1, lng1, lat2, lng2) {
-      const y = Math.sin((lng2 - lng1) * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180);
-      const x = Math.cos(lat1 * Math.PI / 180) * Math.sin(lat2 * Math.PI / 180) -
-                Math.sin(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-                Math.cos((lng2 - lng1) * Math.PI / 180);
-      return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
-    }
-
-    function angleDiff(a, b) {
-      return ((b - a + 540) % 360) - 180;
-    }
-
-    // Parse Google Maps Direction URL OR "Place A to Place B" text
-    function parseInputString(raw) {
-      const text = raw.trim();
-      if (!text) return null;
-
-      // Case 1: Google Maps URL containing /dir/Origin/Destination
-      if (text.includes('google.') && text.includes('/dir/')) {
-        try {
-          const urlObj = new URL(text.startsWith('http') ? text : 'https://' + text);
-          const parts = urlObj.pathname.split('/dir/')[1].split('/').filter(p => p && !p.startsWith('@') && !p.startsWith('data='));
-          if (parts.length >= 2) {
-            const origin = decodeURIComponent(parts[0]).replace(/\+/g, ' ');
-            const dest = decodeURIComponent(parts[1]).replace(/\+/g, ' ');
-            return { origin, dest };
-          }
-        } catch (e) {}
-      }
-
-      // Case 2: "Tiruvallur to Pulicat" or "Tiruvallur -> Pulicat"
-      const splitMatch = text.split(/\s+to\s+|\s*->\s*|\s*➔\s*/i);
-      if (splitMatch.length >= 2) {
-        return { origin: splitMatch[0].trim(), dest: splitMatch[1].trim() };
-      }
-
-      return null;
-    }
-
-    async function geocodePlace(place) {
-      // Check if already "lat,lng"
-      const coordMatch = place.match(/^(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)$/);
-      if (coordMatch) {
-        return { lat: parseFloat(coordMatch[1]), lng: parseFloat(coordMatch[2]), name: place };
-      }
-      const query = place.toLowerCase().includes('tamil nadu') ? place : `${place}, Tamil Nadu, India`;
-      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`);
-      const data = await res.json();
-      if (data && data.length > 0) {
-        return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon), name: place };
-      }
-      return null;
-    }
-
-    async function buildRouteFromNames(originStr, destStr) {
-      const navStep = document.getElementById('nav-step');
-      const navDist = document.getElementById('nav-dist');
-      navStep.textContent = `Finding route: ${originStr} ➔ ${destStr}...`;
-      bike.speed = 0;
-
-      try {
-        const [start, end] = await Promise.all([geocodePlace(originStr), geocodePlace(destStr)]);
-        if (!start || !end) {
-          navStep.textContent = 'Could not find one of those locations. Try another link or place!';
+          document.getElementById('resume-yes-btn').onclick = () => {
+            document.getElementById('resume-modal').style.display = 'none';
+            buildRoute(saved.originName, saved.destName, saved.currentIndex, saved.coveredKm);
+          };
+          document.getElementById('resume-no-btn').onclick = () => {
+            localStorage.removeItem(SAVE_KEY);
+            document.getElementById('resume-modal').style.display = 'none';
+            buildRoute('Tiruvallur, Tamil Nadu', 'Pulicat, Tamil Nadu', 0, 0);
+          };
           return;
         }
-
-        // Fetch Real Driving Directions from OSRM
-        const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${start.lng},${start.lat};${end.lng},${end.lat}?overview=full&geometries=geojson&steps=true`;
-        const res = await fetch(osrmUrl);
-        const json = await res.json();
-
-        if (!json.routes || json.routes.length === 0) {
-          navStep.textContent = 'No drivable road route found between these places.';
-          return;
-        }
-
-        const route = json.routes[0];
-        routeCoords = route.geometry.coordinates;
-        totalRouteKm = route.distance / 1000;
-        coveredKm = 0;
-        currentIndex = 0;
-
-        // Extract Turn-by-Turn Steps
-        routeSteps = [];
-        if (route.legs && route.legs[0] && route.legs[0].steps) {
-          for (const s of route.legs[0].steps) {
-            const roadName = s.name ? ` onto ${s.name}` : '';
-            const type = s.maneuver.type === 'arrive'
-              ? `Arrived at ${destStr}!`
-              : `${(s.maneuver.modifier || s.maneuver.type).toUpperCase()}${roadName}`;
-            routeSteps.push({
-              lat: s.maneuver.location[1],
-              lng: s.maneuver.location[0],
-              text: type
-            });
-          }
-        }
-
-        // Draw Route on Main 3D Map & Mini-Map
-        const geo = { type: 'Feature', geometry: { type: 'LineString', coordinates: routeCoords } };
-        if (map.getSource('planned-route')) map.getSource('planned-route').setData(geo);
-        if (miniMap.getSource('mini-route')) miniMap.getSource('mini-route').setData(geo);
-
-        // Place Bike at Start of Route
-        bike.lng = routeCoords[0][0];
-        bike.lat = routeCoords[0][1];
-        if (routeCoords.length > 1) {
-          bike.bearing = calcBearing(bike.lat, bike.lng, routeCoords[1][1], routeCoords[1][0]);
-        }
-
-        map.jumpTo({ center: [bike.lng, bike.lat], bearing: bike.bearing, zoom: 19.1, pitch: 81 });
-        miniMap.jumpTo({ center: [bike.lng, bike.lat], zoom: 13 });
-        miniMarker.setLngLat([bike.lng, bike.lat]);
-
-        navStep.textContent = `Head toward ${destStr} (Hold ▲ / W)`;
-        navDist.textContent = `Total Distance: ${totalRouteKm.toFixed(1)} km`;
-      } catch (err) {
-        navStep.textContent = 'Routing network error — tap START RIDE again.';
       }
-    }
 
-    document.getElementById('load-route-btn').onclick = () => {
-      const parsed = parseInputString(document.getElementById('route-input').value);
-      if (!parsed) {
-        document.getElementById('nav-step').textContent = 'Paste a Google Maps /dir/ link or type "Tiruvallur to Pulicat"';
-        return;
-      }
-      buildRouteFromNames(parsed.origin, parsed.dest);
-    };
-
-    document.getElementById('route-input').addEventListener('keydown', e => {
-      if (e.key === 'Enter') document.getElementById('load-route-btn').click();
+      applyBikeStats(activeBike);
+      buildRoute('Tiruvallur, Tamil Nadu', 'Pulicat, Tamil Nadu', 0, 0);
     });
 
-    document.querySelectorAll('.preset-btn').forEach(btn => {
-      btn.onclick = () => {
-        document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        buildRouteFromNames(btn.dataset.from, btn.dataset.to);
-      };
-    });
-
-    // Controls
+    // Keyboard & Touch Controls
     window.addEventListener('keydown', e => {
       if (document.activeElement.tagName === 'INPUT') return;
       if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') keys.up = true;
@@ -538,24 +778,22 @@
     bindTouch('btn-left', 'left');
     bindTouch('btn-right', 'right');
 
-    // Main Route-Following Physics Loop
+    // Main 60 FPS Loop
     let lastTime = performance.now();
-    const cockpit = document.getElementById('cockpit');
+    let saveTimer = 0;
 
     function loop(now) {
       const dt = Math.min((now - lastTime) / 1000, 0.1);
       lastTime = now;
 
-      if (keys.up) bike.speed += 48 * dt;
-      else if (keys.down) bike.speed -= 85 * dt;
+      if (keys.up) bike.speed += 50 * dt;
+      else if (keys.down) bike.speed -= 90 * dt;
       else bike.speed -= 16 * dt;
-      bike.speed = Math.max(0, Math.min(bike.maxSpeed, bike.speed));
-
-      updateEngineSound(bike.speed);
+      bike.speed = Math.max(0, Math.min(activeBike.maxSpeed, bike.speed));
 
       let lean = 0;
-      if (keys.left) lean = -8;
-      if (keys.right) lean = 8;
+      if (keys.left) lean = -9;
+      if (keys.right) lean = 9;
 
       if (routeCoords.length > 1 && currentIndex < routeCoords.length - 1 && bike.speed > 0.1) {
         let stepKm = (bike.speed / 3600) * dt;
@@ -587,40 +825,49 @@
           if (autoSteer) {
             const diff = angleDiff(bike.bearing, roadHeading);
             bike.bearing = (bike.bearing + diff * Math.min(1, dt * 8) + 360) % 360;
-            // Subtle auto-lean on sharp curves
-            if (Math.abs(diff) > 3) lean = Math.max(-10, Math.min(10, diff * 0.4));
+            if (Math.abs(diff) > 3) lean = Math.max(-11, Math.min(11, diff * 0.4));
           } else {
             if (keys.left) bike.bearing = (bike.bearing - 75 * dt + 360) % 360;
             if (keys.right) bike.bearing = (bike.bearing + 75 * dt) % 360;
           }
         } else {
           bike.speed = 0;
-          document.getElementById('nav-step').textContent = '🏁 Destination Reached!';
+          document.getElementById('nav-step').textContent = `🏁 Reached ${destName}!`;
         }
 
-        // Update Closest Turn Instruction
-        for (const step of routeSteps) {
-          if (haversineKm(bike.lat, bike.lng, step.lat, step.lng) < 0.25) {
-            document.getElementById('nav-step').textContent = step.text;
-            break;
-          }
+        const pct = Math.min(100, Math.round((currentIndex / (routeCoords.length - 1)) * 100));
+        document.getElementById('nav-pct').textContent = `${pct}%`;
+
+        saveTimer += dt;
+        if (saveTimer > 2.5) {
+          saveProgress();
+          saveTimer = 0;
         }
-
-        const remKm = Math.max(0, totalRouteKm - coveredKm);
-        document.getElementById('nav-dist').textContent = `Remaining: ${remKm.toFixed(1)} km / ${totalRouteKm.toFixed(1)} km`;
-
-        miniMap.setCenter([bike.lng, bike.lat]);
-        miniMarker.setLngLat([bike.lng, bike.lat]);
-        map.jumpTo({ center: [bike.lng, bike.lat], bearing: bike.bearing });
       }
 
+      // Apply Active Camera Mode + Free Rotation Offset
+      const cam = cameraModes[camIdx];
+      const finalBearing = (bike.bearing + cam.bearingOffset + freeYawOffset + 360) % 360;
+      const finalPitch = Math.max(0, Math.min(85, cam.pitch + freePitchOffset));
+
+      map.jumpTo({
+        center: [bike.lng, bike.lat],
+        bearing: finalBearing,
+        pitch: finalPitch,
+        zoom: cam.zoom
+      });
+      miniMap.setCenter([bike.lng, bike.lat]);
+      miniMarker.setLngLat([bike.lng, bike.lat]);
+
       const vibe = bike.speed > 2 ? Math.sin(now * 0.05) * 1.5 : 0;
-      cockpit.style.transform = `translateX(-50%) translateY(${vibe}px) rotate(${lean}deg)`;
+      document.getElementById('cockpit').style.transform = `translateX(-50%) translateY(${vibe}px) rotate(${lean}deg)`;
+      document.getElementById('bike-3d-rig').style.transform = `translate(-50%, -50%) rotate(${cam.bikeRot + lean}deg)`;
       document.getElementById('hud-speed').textContent = Math.round(bike.speed);
 
       requestAnimationFrame(loop);
     }
 
+    window.addEventListener('beforeunload', saveProgress);
     requestAnimationFrame(loop);
   </script>
 </body>
