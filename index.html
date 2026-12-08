@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TN 3D Road-Locked Bike Rider | RK Official</title>
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    body, html { width: 100%; height: 100%; overflow: hidden; background: #070b14; font-family: 'Segoe UI', system-ui, sans-serif; color: #fff; }
+    #map { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+    /* Center 3D Bike Overlay */
+    #bike-overlay {
+      position: absolute;
+      top: 58%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 12;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: transform 0.08s ease-out;
+    }
+    .bike-shadow {
+      width: 28px;
+      height: 54px;
+      background: rgba(0, 0, 0, 0.55);
+      border-radius: 50%;
+      filter: blur(5px);
+      position: absolute;
+      top: 10px;
+    }
+    .bike-svg {
+      width: 44px;
+      height: 68px;
+      filter: drop-shadow(0 6px 8px rgba(0, 255, 204, 0.5));
+    }
+
+    /* Top Navigation & TN Presets */
+    .top-hud {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+    .brand {
+      background: rgba(10, 15, 28, 0.88);
+      border: 1px solid rgba(0, 255, 204, 0.4);
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-weight: 800;
+      font-size: 13px;
+      backdrop-filter: blur(8px);
+      white-space: nowrap;
+    }
+    .brand span { color: #00ffcc; }
+
+    .search-box {
+      display: flex;
+      flex: 1;
+      max-width: 360px;
+      background: rgba(10, 15, 28, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 10px;
+      overflow: hidden;
+      backdrop-filter: blur(8px);
+    }
+    .search-box input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: #fff;
+      padding: 8px 10px;
+      font-size: 13px;
+      outline: none;
+    }
+    .search-box button {
+      background: #00ffcc;
+      color: #051014;
+      border: none;
+      padding: 0 14px;
+      font-weight: 800;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .presets {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      pointer-events: auto;
+      scrollbar-width: none;
+    }
+    .presets::-webkit-scrollbar { display: none; }
+    .preset-btn {
+      background: rgba(10, 15, 28, 0.85);
+      border: 1px solid rgba(0, 255, 204, 0.35);
+      color: #e2e8f0;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .preset-btn.active, .preset-btn:hover { background: #00ffcc; color: #051014; }
+
+    /* Road Status Toast */
+    #status-toast {
+      position: absolute;
+      top: 96px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid #00ffcc;
+      padding: 7px 16px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      opacity: 0;
+      transition: opacity 0.25s;
+      pointer-events: none;
+      text-align: center;
+      max-width: 92vw;
+    }
+
+    /* Junction Indicator */
+    #junction-alert {
+      position: absolute;
+      top: 136px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 22;
+      background: rgba(0, 255, 204, 0.16);
+      border: 1px solid #00ffcc;
+      color: #00ffcc;
+      padding: 4px 12px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 700;
+      display: none;
+      pointer-events: none;
+    }
+
+    /* Telemetry HUD */
+    .telemetry {
+      position: absolute;
+      bottom: 108px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      gap: 14px;
+      background: rgba(10, 15, 28, 0.88);
+      border: 1px solid rgba(0, 255, 204, 0.35);
+      padding: 8px 18px;
+      border-radius: 14px;
+      backdrop-filter: blur(8px);
+      pointer-events: none;
+    }
+    .stat { text-align: center; }
+    .stat-val { font-size: 18px; font-weight: 800; color: #00ffcc; font-variant-numeric: tabular-nums; }
+    .stat-lbl { font-size: 10px; text-transform: uppercase; color: #94a3b8; letter-spacing: 0.8px; }
+
+    /* Controls */
+    .controls {
+      position: absolute;
+      bottom: 16px;
+      left: 16px;
+      right: 16px;
+      z-index: 25;
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+    .ctrl-group { display: flex; gap: 12px; pointer-events: auto; }
+    .ctrl-btn {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.85);
+      border: 2px solid rgba(0, 255, 204, 0.5);
+      color: #fff;
+      font-size: 19px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .ctrl-btn:active, .ctrl-btn.pressed { background: #00ffcc; color: #051014; }
+    .btn-gas { border-color: #22c55e; }
+    .btn-brake { border-color: #ef4444; }
+  </style>
+</head>
+<body>
+
+  <div id="map"></div>
+
+  <div id="bike-overlay">
+    <div class="bike-shadow"></div>
+    <svg class="bike-svg" viewBox="0 0 64 100">
+      <rect x="25" y="68" width="14" height="24" rx="5" fill="#111" stroke="#333" stroke-width="2"/>
+      <rect x="38" y="62" width="5" height="22" rx="2" fill="#94a3b8"/>
+      <path d="M22 36 L42 36 L39 72 L25 72 Z" fill="#00ffcc"/>
+      <ellipse cx="32" cy="44" rx="11" ry="13" fill="#0f172a" stroke="#00ffcc" stroke-width="2"/>
+      <ellipse cx="32" cy="54" rx="13" ry="8" fill="#1e293b"/>
+      <circle cx="32" cy="48" r="8" fill="#f8fafc" stroke="#00ffcc" stroke-width="2"/>
+      <path d="M26 45 Q32 41 38 45" stroke="#0f172a" stroke-width="3" fill="none"/>
+      <rect x="14" y="29" width="36" height="4" rx="2" fill="#cbd5e1"/>
+      <rect x="27" y="8" width="10" height="22" rx="4" fill="#111" stroke="#333" stroke-width="2"/>
+      <polygon points="28,8 36,8 44,-14 20,-14" fill="rgba(255,255,200,0.3)"/>
+    </svg>
+  </div>
+
+  <div id="status-toast">Loading Tamil Nadu Roads...</div>
+  <div id="junction-alert">JUNCTION: STEER ◀ OR ▶ TO TURN</div>
+
+  <div class="top-hud">
+    <div class="header-row">
+      <div class="brand">TN <span>ROAD</span> RIDER</div>
+      <div class="search-box">
+        <input type="text" id="place-input" placeholder="Search TN town/hill (e.g. Tiruvallur, Ooty)..." />
+        <button id="search-btn">RIDE</button>
+      </div>
+    </div>
+    <div class="presets">
+      <button class="preset-btn active" data-lat="11.2483" data-lng="78.3387">Kolli Hills</button>
+      <button class="preset-btn" data-lat="13.1438" data-lng="79.9089">Tiruvallur</button>
+      <button class="preset-btn" data-lat="11.4102" data-lng="76.6950">Ooty Ghat</button>
+      <button class="preset-btn" data-lat="10.2381" data-lng="77.4892">Kodaikanal</button>
+      <button class="preset-btn" data-lat="13.0500" data-lng="80.2824">Chennai Marina</button>
+      <button class="preset-btn" data-lat="9.9195" data-lng="78.1193">Madurai</button>
+    </div>
+  </div>
+
+  <div class="telemetry">
+    <div class="stat">
+      <div class="stat-val" id="hud-speed">0</div>
+      <div class="stat-lbl">KM/H</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="hud-alt">--</div>
+      <div class="stat-lbl">ELEV (M)</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="hud-dist">0.00</div>
+      <div class="stat-lbl">KM TRIP</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="hud-road">LOCKED</div>
+      <div class="stat-lbl">ROAD</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="ctrl-group">
+      <button class="ctrl-btn" id="btn-left">◀</button>
+      <button class="ctrl-btn" id="btn-right">▶</button>
+    </div>
+    <div class="ctrl-group">
+      <button class="ctrl-btn btn-brake" id="btn-brake">■</button>
+      <button class="ctrl-btn btn-gas" id="btn-gas">▲</button>
+    </div>
+  </div>
+
+  <script>
+    // 1. Initialize 3D Satellite Terrain Map (Zero API Key)
+    const map = new maplibregl.Map({
+      container: 'map',
+      center: [78.3387, 11.2483],
+      zoom: 17.6,
+      pitch: 72,
+      bearing: 0,
+      interactive: false,
+      style: {
+        version: 8,
+        sources: {
+          sat: {
+            type: 'raster',
+            tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+            tileSize: 256
+          },
+          dem: {
+            type: 'raster-dem',
+            tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
+            encoding: 'terrarium',
+            tileSize: 256,
+            maxzoom: 15
+          }
+        },
+        layers: [{ id: 'sat', type: 'raster', source: 'sat' }],
+        terrain: { source: 'dem', exaggeration: 1.4 }
+      }
+    });
+
+    // Road Network Graph State
+    let roadGraph = new Map(); // nodeId -> { id, lat, lng, neighbors: [] }
+    let roadGeoJSON = { type: 'FeatureCollection', features: [] };
+    let isMapLoaded = false;
+
+    const bike = {
+      lat: 11.2483,
+      lng: 78.3387,
+      bearing: 0,
+      speed: 0,
+      maxSpeed: 130,
+      distKm: 0,
+      prevNode: null,
+      targetNode: null,
+      roadLocked: false
+    };
+
+    const keys = { up: false, down: false, left: false, right: false };
+
+    function showToast(msg, isError = false) {
+      const toast = document.getElementById('status-toast');
+      toast.textContent = msg;
+      toast.style.borderColor = isError ? '#ef4444' : '#00ffcc';
+      toast.style.opacity = '1';
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => { toast.style.opacity = '0'; }, 3000);
+    }
+
+    map.on('load', () => {
+      isMapLoaded = true;
+      map.addSource('osm-roads', { type: 'geojson', data: roadGeoJSON });
+      map.addLayer({
+        id: 'osm-roads-glow',
+        type: 'line',
+        source: 'osm-roads',
+        paint: {
+          'line-color': '#00ffcc',
+          'line-width': 4,
+          'line-opacity': 0.45
+        }
+      });
+      loadRoadsAt(11.2483, 78.3387);
+    });
+
+    // Geometry Helpers
+    function haversineKm(lat1, lng1, lat2, lng2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLng = (lng2 - lng1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLng / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function calcBearing(lat1, lng1, lat2, lng2) {
+      const y = Math.sin((lng2 - lng1) * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180);
+      const x = Math.cos(lat1 * Math.PI / 180) * Math.sin(lat2 * Math.PI / 180) -
+                Math.sin(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.cos((lng2 - lng1) * Math.PI / 180);
+      return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+    }
+
+    function angleDiff(a, b) {
+      return ((b - a + 540) % 360) - 180;
+    }
+
+    // Fetch Real Roads from OpenStreetMap Overpass API (100% Free, Zero Key)
+    async function loadRoadsAt(lat, lng) {
+      showToast('Scanning real roads...');
+      bike.speed = 0;
+
+      const query = `
+        [out:json][timeout:15];
+        (
+          way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service|track)$"](around:1600,${lat},${lng});
+        );
+        (._;>;);
+        out body;
+      `;
+
+      try {
+        const res = await fetch('https://overpass-api.de/api/interpreter', {
+          method: 'POST',
+          body: 'data=' + encodeURIComponent(query)
+        });
+        const data = await res.json();
+
+        const nodes = new Map();
+        const ways = [];
+
+        for (const el of data.elements) {
+          if (el.type === 'node') {
+            nodes.set(el.id, { id: el.id, lat: el.lat, lng: el.lon, neighbors: [] });
+          } else if (el.type === 'way' && el.nodes && el.nodes.length > 1) {
+            ways.push(el);
+          }
+        }
+
+        if (ways.length === 0) {
+          showToast('No mapped roads here! Choose another location.', true);
+          return;
+        }
+
+        // Build Bi-Directional Road Graph & GeoJSON Overlay
+        const features = [];
+        for (const way of ways) {
+          const coords = [];
+          for (let i = 0; i < way.nodes.length; i++) {
+            const curr = nodes.get(way.nodes[i]);
+            if (!curr) continue;
+            coords.push([curr.lng, curr.lat]);
+
+            if (i > 0) {
+              const prev = nodes.get(way.nodes[i - 1]);
+              if (prev && prev.id !== curr.id) {
+                if (!prev.neighbors.includes(curr.id)) prev.neighbors.push(curr.id);
+                if (!curr.neighbors.includes(prev.id)) curr.neighbors.push(prev.id);
+              }
+            }
+          }
+          if (coords.length > 1) {
+            features.push({
+              type: 'Feature',
+              geometry: { type: 'LineString', coordinates: coords }
+            });
+          }
+        }
+
+        // Find Nearest Drivable Road Node to Spawn Bike
+        let nearest = null;
+        let minDist = Infinity;
+        for (const node of nodes.values()) {
+          if (node.neighbors.length > 0) {
+            const d = haversineKm(lat, lng, node.lat, node.lng);
+            if (d < minDist) {
+              minDist = d;
+              nearest = node;
+            }
+          }
+        }
+
+        if (!nearest || minDist > 1.5) {
+          showToast('No drivable road near this pin!', true);
+          return;
+        }
+
+        roadGraph = nodes;
+        roadGeoJSON = { type: 'FeatureCollection', features };
+        if (isMapLoaded && map.getSource('osm-roads')) {
+          map.getSource('osm-roads').setData(roadGeoJSON);
+        }
+
+        const firstNeighbor = roadGraph.get(nearest.neighbors[0]);
+        bike.lat = nearest.lat;
+        bike.lng = nearest.lng;
+        bike.prevNode = nearest;
+        bike.targetNode = firstNeighbor;
+        bike.bearing = calcBearing(nearest.lat, nearest.lng, firstNeighbor.lat, firstNeighbor.lng);
+        bike.roadLocked = true;
+
+        document.getElementById('hud-road').textContent = 'LOCKED';
+        map.jumpTo({ center: [bike.lng, bike.lat], bearing: bike.bearing, zoom: 17.6, pitch: 72 });
+        showToast('Road Locked! Hold ▲ / W to ride');
+      } catch (err) {
+        showToast('Road server busy — try again in a moment.', true);
+      }
+    }
+
+    // Choose Next Road Segment at Intersections Based on Steering Input
+    function pickNextNode(currentNode, incomingNode) {
+      const options = currentNode.neighbors
+        .map(id => roadGraph.get(id))
+        .filter(n => n && (!incomingNode || n.id !== incomingNode.id));
+
+      // Dead-end U-turn
+      if (options.length === 0) return incomingNode;
+      if (options.length === 1) return options[0];
+
+      // At a junction: steer preference (-45 deg left, +45 deg right, 0 straight)
+      let desiredTurn = 0;
+      if (keys.left) desiredTurn = -55;
+      else if (keys.right) desiredTurn = 55;
+
+      const targetHeading = (bike.bearing + desiredTurn + 360) % 360;
+      let bestNode = options[0];
+      let smallestDiff = 360;
+
+      for (const opt of options) {
+        const hdg = calcBearing(currentNode.lat, currentNode.lng, opt.lat, opt.lng);
+        const diff = Math.abs(angleDiff(targetHeading, hdg));
+        if (diff < smallestDiff) {
+          smallestDiff = diff;
+          bestNode = opt;
+        }
+      }
+      return bestNode;
+    }
+
+    // Search Tamil Nadu Location
+    async function searchTNPlace() {
+      const val = document.getElementById('place-input').value.trim();
+      if (!val) return;
+      const query = val.toLowerCase().includes('tamil nadu') ? val : `${val}, Tamil Nadu, India`;
+      showToast(`Locating ${val}...`);
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`);
+        const data = await res.json();
+        if (data && data.length > 0) {
+          loadRoadsAt(parseFloat(data[0].lat), parseFloat(data[0].lon));
+        } else {
+          showToast('Place not found in Tamil Nadu.', true);
+        }
+      } catch (e) {
+        showToast('Network error searching location.', true);
+      }
+    }
+
+    document.getElementById('search-btn').onclick = searchTNPlace;
+    document.getElementById('place-input').addEventListener('keydown', e => {
+      if (e.key === 'Enter') searchTNPlace();
+    });
+
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        loadRoadsAt(parseFloat(btn.dataset.lat), parseFloat(btn.dataset.lng));
+      };
+    });
+
+    // Keyboard & Mobile Touch Controls
+    window.addEventListener('keydown', e => {
+      if (document.activeElement.tagName === 'INPUT') return;
+      if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') keys.up = true;
+      if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') keys.down = true;
+      if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') keys.left = true;
+      if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') keys.right = true;
+    });
+    window.addEventListener('keyup', e => {
+      if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') keys.up = false;
+      if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') keys.down = false;
+      if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') keys.left = false;
+      if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') keys.right = false;
+    });
+
+    function bindTouch(id, prop) {
+      const el = document.getElementById(id);
+      const on = e => { e.preventDefault(); keys[prop] = true; el.classList.add('pressed'); };
+      const off = e => { e.preventDefault(); keys[prop] = false; el.classList.remove('pressed'); };
+      el.addEventListener('touchstart', on, { passive: false });
+      el.addEventListener('touchend', off);
+      el.addEventListener('mousedown', on);
+      el.addEventListener('mouseup', off);
+    }
+    bindTouch('btn-gas', 'up');
+    bindTouch('btn-brake', 'down');
+    bindTouch('btn-left', 'left');
+    bindTouch('btn-right', 'right');
+
+    // 60 FPS Road-Locked Physics Loop
+    let lastTime = performance.now();
+    const bikeOverlay = document.getElementById('bike-overlay');
+    const junctionAlert = document.getElementById('junction-alert');
+
+    function loop(now) {
+      const dt = Math.min((now - lastTime) / 1000, 0.1);
+      lastTime = now;
+
+      if (keys.up) bike.speed += 44 * dt;
+      else if (keys.down) bike.speed -= 80 * dt;
+      else bike.speed -= 16 * dt;
+      bike.speed = Math.max(0, Math.min(bike.maxSpeed, bike.speed));
+
+      // Visual Lean when Steering
+      let lean = 0;
+      if (keys.left) lean = -15;
+      if (keys.right) lean = 15;
+      bikeOverlay.style.transform = `translate(-50%, -50%) rotate(${lean}deg)`;
+
+      // Advance Along Locked Road Nodes
+      if (bike.roadLocked && bike.targetNode && bike.speed > 0.1) {
+        let stepKm = (bike.speed / 3600) * dt;
+        bike.distKm += stepKm;
+
+        while (stepKm > 0 && bike.targetNode) {
+          const distToTarget = haversineKm(bike.lat, bike.lng, bike.targetNode.lat, bike.targetNode.lng);
+
+          if (distToTarget <= stepKm) {
+            // Reached road node -> pick next connected node
+            stepKm -= distToTarget;
+            bike.lat = bike.targetNode.lat;
+            bike.lng = bike.targetNode.lng;
+
+            const arrived = bike.targetNode;
+            const next = pickNextNode(arrived, bike.prevNode);
+            bike.prevNode = arrived;
+            bike.targetNode = next;
+
+            // Show junction prompt if multiple road branches exist
+            junctionAlert.style.display = arrived.neighbors.length > 2 ? 'block' : 'none';
+          } else {
+            // Interpolate smoothly along the road segment
+            const ratio = stepKm / distToTarget;
+            bike.lat += (bike.targetNode.lat - bike.lat) * ratio;
+            bike.lng += (bike.targetNode.lng - bike.lng) * ratio;
+            stepKm = 0;
+          }
+        }
+
+        if (bike.targetNode) {
+          const desiredBearing = calcBearing(bike.lat, bike.lng, bike.targetNode.lat, bike.targetNode.lng);
+          const diff = angleDiff(bike.bearing, desiredBearing);
+          bike.bearing = (bike.bearing + diff * Math.min(1, dt * 8) + 360) % 360;
+        }
+
+        map.jumpTo({
+          center: [bike.lng, bike.lat],
+          bearing: bike.bearing
+        });
+      }
+
+      // Update Telemetry
+      document.getElementById('hud-speed').textContent = Math.round(bike.speed);
+      document.getElementById('hud-dist').textContent = bike.distKm.toFixed(2);
+      const elev = map.queryTerrainElevation([bike.lng, bike.lat]);
+      if (elev !== null && elev !== undefined) {
+        document.getElementById('hud-alt').textContent = Math.max(0, Math.round(elev));
+      }
+
+      requestAnimationFrame(loop);
+    }
+
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
