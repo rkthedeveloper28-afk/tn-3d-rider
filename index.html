@@ -3,76 +3,66 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>TN Highway POV Rider | RK Official</title>
-  <!-- MapillaryJS for 100% Free Real Street-Level Photos (No Credit Card Needed) -->
-  <link href="https://unpkg.com/mapillary-js@4.1.2/dist/mapillary.css" rel="stylesheet" />
-  <script src="https://unpkg.com/mapillary-js@4.1.2/dist/mapillary.js"></script>
-  <!-- MapLibre GL for Mini-Map & Zero-Token 3D Highway Fallback -->
+  <title>TN Route Link 3D Bike Rider | RK Official</title>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
     body, html { width: 100%; height: 100%; overflow: hidden; background: #070b14; font-family: 'Segoe UI', system-ui, sans-serif; color: #fff; }
 
-    #viewer { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; }
-    .mapillary-dom-container, .mapillary-attribution-container { opacity: 0.4; }
+    #map { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; }
 
-    /* Google-Maps-Style Top Info Card */
+    .sky-blend {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 34%;
+      background: linear-gradient(to bottom, rgba(14, 116, 144, 0.35), transparent);
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    /* Top Route Link Input Bar */
     .top-hud {
       position: absolute;
-      top: 12px;
-      left: 12px;
-      right: 12px;
+      top: 12px; left: 12px; right: 12px;
       z-index: 20;
       display: flex;
       flex-direction: column;
       gap: 8px;
       pointer-events: none;
     }
-    .header-row {
+    .link-bar {
       display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
+      gap: 6px;
+      background: rgba(12, 18, 32, 0.92);
+      border: 1px solid rgba(0, 255, 204, 0.45);
+      padding: 6px;
+      border-radius: 14px;
+      backdrop-filter: blur(10px);
       pointer-events: auto;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
     }
-    .location-card {
-      background: rgba(15, 20, 30, 0.9);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      padding: 8px 14px;
-      border-radius: 12px;
-      backdrop-filter: blur(10px);
-    }
-    .loc-title { font-size: 13px; font-weight: 800; color: #fff; }
-    .loc-sub { font-size: 11px; color: #00ffcc; font-weight: 600; }
-
-    .search-box {
-      display: flex;
+    .link-bar input {
       flex: 1;
-      max-width: 340px;
-      background: rgba(15, 20, 30, 0.9);
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      border-radius: 12px;
-      overflow: hidden;
-      backdrop-filter: blur(10px);
-    }
-    .search-box input {
-      flex: 1;
-      background: transparent;
-      border: none;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
       color: #fff;
-      padding: 8px 10px;
-      font-size: 13px;
+      padding: 8px 11px;
+      font-size: 12px;
       outline: none;
     }
-    .search-box button {
+    .link-bar input::placeholder { color: #94a3b8; }
+    .link-bar button {
       background: #00ffcc;
       color: #051014;
       border: none;
+      border-radius: 10px;
       padding: 0 14px;
       font-weight: 800;
       font-size: 12px;
       cursor: pointer;
+      white-space: nowrap;
     }
 
     .presets {
@@ -84,67 +74,77 @@
     }
     .presets::-webkit-scrollbar { display: none; }
     .preset-btn {
-      background: rgba(15, 20, 30, 0.88);
+      background: rgba(12, 18, 32, 0.88);
       border: 1px solid rgba(0, 255, 204, 0.35);
       color: #e2e8f0;
       padding: 6px 12px;
       border-radius: 20px;
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 600;
       white-space: nowrap;
       cursor: pointer;
     }
     .preset-btn.active, .preset-btn:hover { background: #00ffcc; color: #051014; }
 
-    #status-toast {
+    /* Turn-by-Turn Navigation Banner */
+    .nav-banner {
       position: absolute;
-      top: 98px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 25;
-      background: rgba(15, 23, 42, 0.94);
-      border: 1px solid #00ffcc;
-      padding: 7px 16px;
-      border-radius: 20px;
-      font-size: 12px;
-      font-weight: 600;
-      opacity: 0;
-      transition: opacity 0.25s;
-      pointer-events: none;
-      text-align: center;
-      max-width: 92vw;
+      top: 96px; left: 12px; right: 12px;
+      max-width: 460px;
+      margin: 0 auto;
+      z-index: 20;
+      background: rgba(6, 78, 59, 0.92);
+      border: 1px solid #34d399;
+      border-radius: 14px;
+      padding: 9px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      backdrop-filter: blur(8px);
+      pointer-events: auto;
     }
+    .nav-instruction { font-size: 13px; font-weight: 800; color: #fff; }
+    .nav-sub { font-size: 11px; color: #a7f3d0; }
+    .auto-btn {
+      background: #0f172a;
+      border: 1px solid #00ffcc;
+      color: #00ffcc;
+      padding: 6px 10px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .auto-btn.on { background: #00ffcc; color: #051014; }
 
-    /* Bottom-Left Radar Mini-Map (Like Google Street View) */
+    /* Bottom-Left Route Radar Mini-Map */
     #mini-map {
       position: absolute;
-      bottom: 92px;
-      left: 14px;
-      width: 118px;
-      height: 86px;
+      bottom: 94px; left: 14px;
+      width: 116px; height: 88px;
       border-radius: 12px;
-      border: 2px solid rgba(255, 255, 255, 0.8);
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
+      border: 2px solid rgba(0, 255, 204, 0.8);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65);
       z-index: 18;
       overflow: hidden;
       background: #0f172a;
     }
 
-    /* First-Person Bike Handlebar Cockpit */
+    /* First-Person Bike Cockpit */
     .cockpit {
       position: absolute;
-      bottom: -8px;
-      left: 50%;
+      bottom: -8px; left: 50%;
       transform: translateX(-50%);
       width: min(560px, 98vw);
       z-index: 15;
       pointer-events: none;
-      transition: transform 0.1s ease-out;
+      transition: transform 0.08s ease-out;
     }
     .speed-cluster {
       position: absolute;
-      bottom: 58px;
-      left: 50%;
+      bottom: 58px; left: 50%;
       transform: translateX(-50%);
       background: radial-gradient(circle, #0f172a 60%, #020617 100%);
       border: 2px solid #00ffcc;
@@ -159,9 +159,7 @@
     /* Controls */
     .controls {
       position: absolute;
-      bottom: 14px;
-      left: 14px;
-      right: 14px;
+      bottom: 14px; left: 14px; right: 14px;
       z-index: 25;
       display: flex;
       justify-content: space-between;
@@ -169,10 +167,9 @@
     }
     .ctrl-group { display: flex; gap: 10px; pointer-events: auto; }
     .ctrl-btn {
-      width: 58px;
-      height: 58px;
+      width: 58px; height: 58px;
       border-radius: 50%;
-      background: rgba(15, 23, 42, 0.86);
+      background: rgba(15, 23, 42, 0.88);
       border: 2px solid rgba(0, 255, 204, 0.5);
       color: #fff;
       font-size: 18px;
@@ -190,32 +187,34 @@
 </head>
 <body>
 
-  <div id="viewer"></div>
+  <div id="map"></div>
+  <div class="sky-blend"></div>
   <div id="mini-map"></div>
-  <div id="status-toast">Loading Highway...</div>
 
-  <!-- Top Info Card & Presets -->
+  <!-- Top Link Input & Quick Routes -->
   <div class="top-hud">
-    <div class="header-row">
-      <div class="location-card">
-        <div class="loc-title" id="road-title">Chennai - Tiruvallur Hwy</div>
-        <div class="loc-sub" id="road-sub">Pullarambakkam, Tamil Nadu</div>
-      </div>
-      <div class="search-box">
-        <input type="text" id="place-input" placeholder="Search TN Highway (e.g. Tiruvallur, Ooty)..." />
-        <button id="search-btn">RIDE</button>
-      </div>
+    <div class="link-bar">
+      <input type="text" id="route-input" placeholder="Paste Google Maps /dir/ link or type 'Tiruvallur to Pulicat'..." />
+      <button id="load-route-btn">START RIDE</button>
     </div>
     <div class="presets">
-      <button class="preset-btn active" data-lat="13.1784014" data-lng="79.8905547" data-title="Chennai - Tiruvallur Hwy" data-sub="Pullarambakkam, Tamil Nadu">Chennai - Tiruvallur Hwy</button>
-      <button class="preset-btn" data-lat="13.0500" data-lng="80.2824" data-title="Kamarajar Salai" data-sub="Chennai Marina, Tamil Nadu">Chennai Marina</button>
-      <button class="preset-btn" data-lat="11.4102" data-lng="76.6950" data-title="Nilgiri Ghat Road" data-sub="Ooty, Tamil Nadu">Ooty Ghat Rd</button>
-      <button class="preset-btn" data-lat="10.2381" data-lng="77.4892" data-title="Kodaikanal Lake Rd" data-sub="Kodaikanal, Tamil Nadu">Kodaikanal</button>
-      <button class="preset-btn" data-lat="9.9195" data-lng="78.1193" data-title="Madurai Ring Road" data-sub="Madurai, Tamil Nadu">Madurai Hwy</button>
+      <button class="preset-btn active" data-from="Tiruvallur, Tamil Nadu" data-to="Pulicat, Tamil Nadu">Tiruvallur ➔ Pulicat</button>
+      <button class="preset-btn" data-from="Tiruvallur, Tamil Nadu" data-to="Chennai Central, Tamil Nadu">Tiruvallur ➔ Chennai</button>
+      <button class="preset-btn" data-from="Mettupalayam, Tamil Nadu" data-to="Ooty, Tamil Nadu">Mettupalayam ➔ Ooty Ghat</button>
+      <button class="preset-btn" data-from="Karavalli, Tamil Nadu" data-to="Kolli Hills, Tamil Nadu">Kolli Hills 70 Bends</button>
     </div>
   </div>
 
-  <!-- First-Person Bike Handlebar Cockpit -->
+  <!-- Live Turn-by-Turn Navigation HUD -->
+  <div class="nav-banner">
+    <div>
+      <div class="nav-instruction" id="nav-step">Loading route...</div>
+      <div class="nav-sub" id="nav-dist">Remaining: -- km</div>
+    </div>
+    <button class="auto-btn on" id="auto-steer-btn">AUTO-STEER: ON</button>
+  </div>
+
+  <!-- First-Person Bike Cockpit -->
   <div class="cockpit" id="cockpit">
     <div class="speed-cluster">
       <div class="speed-num" id="hud-speed">0</div>
@@ -231,7 +230,6 @@
     </svg>
   </div>
 
-  <!-- Controls -->
   <div class="controls">
     <div class="ctrl-group">
       <button class="ctrl-btn" id="btn-left">◀</button>
@@ -244,177 +242,274 @@
   </div>
 
   <script>
-    // 100% FREE (NO CREDIT CARD): Paste your free Mapillary token from mapillary.com/developer below
-    // Leave as-is to run immediately in Road-Level 3D Highway Mode
-    const MAPILLARY_TOKEN = "YOUR_FREE_MAPILLARY_TOKEN";
+    const START_COORDS = [79.9089, 13.1438]; // Tiruvallur
 
-    let mode = "3D_POV";
-    let mlyViewer = null;
-    let mainMap = null, miniMap = null, miniMarker = null;
-    let pos = { lat: 13.1784014, lng: 79.8905547 }; // Exact Chennai - Tiruvallur Hwy spot
-    let heading = 285;
-    let speed = 0;
-    let stepTimer = 0;
-    const keys = { up: false, down: false, left: false, right: false };
+    // 1. 3D Street-Level Map (Zero API Key)
+    const map = new maplibregl.Map({
+      container: 'map',
+      center: START_COORDS,
+      zoom: 19.1,
+      pitch: 81,
+      bearing: 45,
+      interactive: false,
+      style: 'https://tiles.openfreemap.org/styles/liberty'
+    });
 
-    function showToast(msg, isError = false) {
-      const toast = document.getElementById('status-toast');
-      toast.textContent = msg;
-      toast.style.borderColor = isError ? '#ef4444' : '#00ffcc';
-      toast.style.opacity = '1';
-      clearTimeout(toast._t);
-      toast._t = setTimeout(() => { toast.style.opacity = '0'; }, 3200);
-    }
-
-    // Initialize Corner Mini-Map
-    miniMap = new maplibregl.Map({
+    // Mini-Map Radar
+    const miniMap = new maplibregl.Map({
       container: 'mini-map',
-      center: [pos.lng, pos.lat],
-      zoom: 15,
+      center: START_COORDS,
+      zoom: 13,
       interactive: false,
       style: {
         version: 8,
         sources: {
-          osm: {
-            type: 'raster',
-            tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-            tileSize: 256
-          }
+          osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256 }
         },
         layers: [{ id: 'osm', type: 'raster', source: 'osm' }]
       }
     });
 
-    const elMarker = document.createElement('div');
-    elMarker.style.cssText = 'width:14px;height:14px;background:#00ffcc;border:2px solid #000;border-radius:50%;box-shadow:0 0 8px #00ffcc;';
-    miniMarker = new maplibregl.Marker({ element: elMarker }).setLngLat([pos.lng, pos.lat]).addTo(miniMap);
+    const markerEl = document.createElement('div');
+    markerEl.style.cssText = 'width:12px;height:12px;background:#00ffcc;border:2px solid #000;border-radius:50%;box-shadow:0 0 8px #00ffcc;';
+    const miniMarker = new maplibregl.Marker({ element: markerEl }).setLngLat(START_COORDS).addTo(miniMap);
 
-    // Boot Real Street Photo Mode (Mapillary) OR Immediate 3D Road-Level Mode
-    async function bootRider() {
-      if (MAPILLARY_TOKEN && MAPILLARY_TOKEN !== "YOUR_FREE_MAPILLARY_TOKEN" && window.mapillary) {
-        mode = "MAPILLARY";
-        mlyViewer = new mapillary.Viewer({
-          accessToken: MAPILLARY_TOKEN,
-          container: 'viewer',
-          component: { cover: false, direction: true, sequence: false, zoom: false }
-        });
-        mlyViewer.on('image', (e) => {
-          if (e.image && e.image.lngLat) {
-            pos = { lat: e.image.lngLat.lat, lng: e.image.lngLat.lng };
-            miniMap.setCenter([pos.lng, pos.lat]);
-            miniMarker.setLngLat([pos.lng, pos.lat]);
-          }
-        });
-        await jumpToStreetPhoto(pos.lat, pos.lng);
-      } else {
-        mode = "3D_POV";
-        mainMap = new maplibregl.Map({
-          container: 'viewer',
-          center: [pos.lng, pos.lat],
-          zoom: 18.6,
-          pitch: 78, // Low street-level POV horizon angle
-          bearing: heading,
-          interactive: false,
-          style: {
-            version: 8,
-            sources: {
-              sat: {
-                type: 'raster',
-                tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
-                tileSize: 256
-              },
-              dem: {
-                type: 'raster-dem',
-                tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
-                encoding: 'terrarium',
-                tileSize: 256,
-                maxzoom: 15
-              }
-            },
-            layers: [{ id: 'sat', type: 'raster', source: 'sat' }],
-            terrain: { source: 'dem', exaggeration: 1.4 }
-          }
-        });
-        showToast("Chennai - Tiruvallur Hwy Ready! Hold ▲ / W to ride");
+    // Synthesized Engine Audio
+    let audioCtx = null, osc = null, gainNode = null;
+    function updateEngineSound(speed) {
+      if (speed > 1 && !audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        osc = audioCtx.createOscillator();
+        gainNode = audioCtx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.value = 45;
+        gainNode.gain.value = 0.04;
+        osc.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+        osc.start();
       }
-      requestAnimationFrame(loop);
+      if (audioCtx && osc && gainNode) {
+        osc.frequency.setTargetAtTime(42 + speed * 1.35, audioCtx.currentTime, 0.08);
+        gainNode.gain.setTargetAtTime(speed > 1 ? 0.05 : 0.005, audioCtx.currentTime, 0.1);
+      }
     }
 
-    // Find Nearest Real Street-Level Photo on Mapillary
-    async function jumpToStreetPhoto(lat, lng) {
-      showToast("Finding real street-level photo...");
-      const delta = 0.004;
-      const bbox = `${lng - delta},${lat - delta},${lng + delta},${lat + delta}`;
+    // Route State
+    let routeCoords = []; // Array of [lng, lat]
+    let routeSteps = [];  // Turn-by-turn instructions
+    let currentIndex = 0;
+    let totalRouteKm = 0;
+    let coveredKm = 0;
+    let autoSteer = true;
+
+    const bike = { lat: 13.1438, lng: 79.9089, bearing: 45, speed: 0, maxSpeed: 140 };
+    const keys = { up: false, down: false, left: false, right: false };
+
+    document.getElementById('auto-steer-btn').onclick = function () {
+      autoSteer = !autoSteer;
+      this.textContent = autoSteer ? 'AUTO-STEER: ON' : 'AUTO-STEER: OFF';
+      this.classList.toggle('on', autoSteer);
+    };
+
+    map.on('load', () => {
+      map.addSource('aws-dem', {
+        type: 'raster-dem',
+        tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
+        encoding: 'terrarium',
+        tileSize: 256,
+        maxzoom: 15
+      });
+      map.setTerrain({ source: 'aws-dem', exaggeration: 1.3 });
+
+      // Highlighted Highway Asphalt & Glowing Path
+      map.addSource('planned-route', {
+        type: 'geojson',
+        data: { type: 'Feature', geometry: { type: 'LineString', coordinates: [] } }
+      });
+      map.addLayer({
+        id: 'route-asphalt',
+        type: 'line',
+        source: 'planned-route',
+        paint: { 'line-color': '#0f172a', 'line-width': 20, 'line-opacity': 0.92 }
+      });
+      map.addLayer({
+        id: 'route-neon-guide',
+        type: 'line',
+        source: 'planned-route',
+        paint: { 'line-color': '#00ffcc', 'line-width': 4, 'line-opacity': 0.9 }
+      });
+
+      miniMap.on('load', () => {
+        miniMap.addSource('mini-route', {
+          type: 'geojson',
+          data: { type: 'Feature', geometry: { type: 'LineString', coordinates: [] } }
+        });
+        miniMap.addLayer({
+          id: 'mini-route-line',
+          type: 'line',
+          source: 'mini-route',
+          paint: { 'line-color': '#0284c7', 'line-width': 4 }
+        });
+      });
+
+      // Default Load: Tiruvallur to Pulicat
+      buildRouteFromNames('Tiruvallur, Tamil Nadu', 'Pulicat, Tamil Nadu');
+    });
+
+    function haversineKm(lat1, lng1, lat2, lng2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLng = (lng2 - lng1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLng / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function calcBearing(lat1, lng1, lat2, lng2) {
+      const y = Math.sin((lng2 - lng1) * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180);
+      const x = Math.cos(lat1 * Math.PI / 180) * Math.sin(lat2 * Math.PI / 180) -
+                Math.sin(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.cos((lng2 - lng1) * Math.PI / 180);
+      return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+    }
+
+    function angleDiff(a, b) {
+      return ((b - a + 540) % 360) - 180;
+    }
+
+    // Parse Google Maps Direction URL OR "Place A to Place B" text
+    function parseInputString(raw) {
+      const text = raw.trim();
+      if (!text) return null;
+
+      // Case 1: Google Maps URL containing /dir/Origin/Destination
+      if (text.includes('google.') && text.includes('/dir/')) {
+        try {
+          const urlObj = new URL(text.startsWith('http') ? text : 'https://' + text);
+          const parts = urlObj.pathname.split('/dir/')[1].split('/').filter(p => p && !p.startsWith('@') && !p.startsWith('data='));
+          if (parts.length >= 2) {
+            const origin = decodeURIComponent(parts[0]).replace(/\+/g, ' ');
+            const dest = decodeURIComponent(parts[1]).replace(/\+/g, ' ');
+            return { origin, dest };
+          }
+        } catch (e) {}
+      }
+
+      // Case 2: "Tiruvallur to Pulicat" or "Tiruvallur -> Pulicat"
+      const splitMatch = text.split(/\s+to\s+|\s*->\s*|\s*➔\s*/i);
+      if (splitMatch.length >= 2) {
+        return { origin: splitMatch[0].trim(), dest: splitMatch[1].trim() };
+      }
+
+      return null;
+    }
+
+    async function geocodePlace(place) {
+      // Check if already "lat,lng"
+      const coordMatch = place.match(/^(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)$/);
+      if (coordMatch) {
+        return { lat: parseFloat(coordMatch[1]), lng: parseFloat(coordMatch[2]), name: place };
+      }
+      const query = place.toLowerCase().includes('tamil nadu') ? place : `${place}, Tamil Nadu, India`;
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`);
+      const data = await res.json();
+      if (data && data.length > 0) {
+        return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon), name: place };
+      }
+      return null;
+    }
+
+    async function buildRouteFromNames(originStr, destStr) {
+      const navStep = document.getElementById('nav-step');
+      const navDist = document.getElementById('nav-dist');
+      navStep.textContent = `Finding route: ${originStr} ➔ ${destStr}...`;
+      bike.speed = 0;
+
       try {
-        const res = await fetch(`https://graph.mapillary.com/images?access_token=${MAPILLARY_TOKEN}&fields=id,geometry&bbox=${bbox}&limit=1`);
-        const data = await res.json();
-        if (data && data.data && data.data.length > 0) {
-          await mlyViewer.moveTo(data.data[0].id);
-          showToast("Street-Level View Locked! Hold ▲ / W to drive");
-        } else {
-          showToast("No street photo at this exact pin—try another highway!", true);
+        const [start, end] = await Promise.all([geocodePlace(originStr), geocodePlace(destStr)]);
+        if (!start || !end) {
+          navStep.textContent = 'Could not find one of those locations. Try another link or place!';
+          return;
         }
-      } catch (e) {
-        showToast("Error loading street photo.", true);
-      }
-    }
 
-    // Search Any Tamil Nadu Road
-    async function searchTNPlace() {
-      const val = document.getElementById('place-input').value.trim();
-      if (!val) return;
-      const query = val.toLowerCase().includes('tamil nadu') ? val : `${val}, Tamil Nadu, India`;
-      showToast(`Locating ${val}...`);
-      try {
-        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`);
-        const data = await res.json();
-        if (data && data.length > 0) {
-          pos = { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
-          speed = 0;
-          document.getElementById('road-title').textContent = val;
-          document.getElementById('road-sub').textContent = "Tamil Nadu, India";
-          miniMap.setCenter([pos.lng, pos.lat]);
-          miniMarker.setLngLat([pos.lng, pos.lat]);
+        // Fetch Real Driving Directions from OSRM
+        const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${start.lng},${start.lat};${end.lng},${end.lat}?overview=full&geometries=geojson&steps=true`;
+        const res = await fetch(osrmUrl);
+        const json = await res.json();
 
-          if (mode === "MAPILLARY") {
-            await jumpToStreetPhoto(pos.lat, pos.lng);
-          } else if (mainMap) {
-            mainMap.jumpTo({ center: [pos.lng, pos.lat], bearing: heading, zoom: 18.6, pitch: 78 });
-            showToast(`Riding on ${val}`);
+        if (!json.routes || json.routes.length === 0) {
+          navStep.textContent = 'No drivable road route found between these places.';
+          return;
+        }
+
+        const route = json.routes[0];
+        routeCoords = route.geometry.coordinates;
+        totalRouteKm = route.distance / 1000;
+        coveredKm = 0;
+        currentIndex = 0;
+
+        // Extract Turn-by-Turn Steps
+        routeSteps = [];
+        if (route.legs && route.legs[0] && route.legs[0].steps) {
+          for (const s of route.legs[0].steps) {
+            const roadName = s.name ? ` onto ${s.name}` : '';
+            const type = s.maneuver.type === 'arrive'
+              ? `Arrived at ${destStr}!`
+              : `${(s.maneuver.modifier || s.maneuver.type).toUpperCase()}${roadName}`;
+            routeSteps.push({
+              lat: s.maneuver.location[1],
+              lng: s.maneuver.location[0],
+              text: type
+            });
           }
-        } else {
-          showToast("Place not found in Tamil Nadu.", true);
         }
-      } catch (e) {
-        showToast("Network error searching place.", true);
+
+        // Draw Route on Main 3D Map & Mini-Map
+        const geo = { type: 'Feature', geometry: { type: 'LineString', coordinates: routeCoords } };
+        if (map.getSource('planned-route')) map.getSource('planned-route').setData(geo);
+        if (miniMap.getSource('mini-route')) miniMap.getSource('mini-route').setData(geo);
+
+        // Place Bike at Start of Route
+        bike.lng = routeCoords[0][0];
+        bike.lat = routeCoords[0][1];
+        if (routeCoords.length > 1) {
+          bike.bearing = calcBearing(bike.lat, bike.lng, routeCoords[1][1], routeCoords[1][0]);
+        }
+
+        map.jumpTo({ center: [bike.lng, bike.lat], bearing: bike.bearing, zoom: 19.1, pitch: 81 });
+        miniMap.jumpTo({ center: [bike.lng, bike.lat], zoom: 13 });
+        miniMarker.setLngLat([bike.lng, bike.lat]);
+
+        navStep.textContent = `Head toward ${destStr} (Hold ▲ / W)`;
+        navDist.textContent = `Total Distance: ${totalRouteKm.toFixed(1)} km`;
+      } catch (err) {
+        navStep.textContent = 'Routing network error — tap START RIDE again.';
       }
     }
 
-    document.getElementById('search-btn').onclick = searchTNPlace;
-    document.getElementById('place-input').addEventListener('keydown', e => {
-      if (e.key === 'Enter') searchTNPlace();
+    document.getElementById('load-route-btn').onclick = () => {
+      const parsed = parseInputString(document.getElementById('route-input').value);
+      if (!parsed) {
+        document.getElementById('nav-step').textContent = 'Paste a Google Maps /dir/ link or type "Tiruvallur to Pulicat"';
+        return;
+      }
+      buildRouteFromNames(parsed.origin, parsed.dest);
+    };
+
+    document.getElementById('route-input').addEventListener('keydown', e => {
+      if (e.key === 'Enter') document.getElementById('load-route-btn').click();
     });
 
     document.querySelectorAll('.preset-btn').forEach(btn => {
-      btn.onclick = async () => {
+      btn.onclick = () => {
         document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
-        pos = { lat: parseFloat(btn.dataset.lat), lng: parseFloat(btn.dataset.lng) };
-        speed = 0;
-        document.getElementById('road-title').textContent = btn.dataset.title;
-        document.getElementById('road-sub').textContent = btn.dataset.sub;
-        miniMap.setCenter([pos.lng, pos.lat]);
-        miniMarker.setLngLat([pos.lng, pos.lat]);
-
-        if (mode === "MAPILLARY") {
-          await jumpToStreetPhoto(pos.lat, pos.lng);
-        } else if (mainMap) {
-          mainMap.jumpTo({ center: [pos.lng, pos.lat], bearing: heading, zoom: 18.6, pitch: 78 });
-        }
+        buildRouteFromNames(btn.dataset.from, btn.dataset.to);
       };
     });
 
-    // Keyboard & Touch Controls
+    // Controls
     window.addEventListener('keydown', e => {
       if (document.activeElement.tagName === 'INPUT') return;
       if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') keys.up = true;
@@ -443,58 +538,90 @@
     bindTouch('btn-left', 'left');
     bindTouch('btn-right', 'right');
 
-    // Main Riding Physics Loop
+    // Main Route-Following Physics Loop
     let lastTime = performance.now();
+    const cockpit = document.getElementById('cockpit');
+
     function loop(now) {
       const dt = Math.min((now - lastTime) / 1000, 0.1);
       lastTime = now;
 
-      if (keys.up) speed += 45 * dt;
-      else if (keys.down) speed -= 80 * dt;
-      else speed -= 16 * dt;
-      speed = Math.max(0, Math.min(130, speed));
+      if (keys.up) bike.speed += 48 * dt;
+      else if (keys.down) bike.speed -= 85 * dt;
+      else bike.speed -= 16 * dt;
+      bike.speed = Math.max(0, Math.min(bike.maxSpeed, bike.speed));
+
+      updateEngineSound(bike.speed);
 
       let lean = 0;
-      if (keys.left) {
-        heading = (heading - 65 * dt + 360) % 360;
-        lean = -7;
-      }
-      if (keys.right) {
-        heading = (heading + 65 * dt) % 360;
-        lean = 7;
+      if (keys.left) lean = -8;
+      if (keys.right) lean = 8;
+
+      if (routeCoords.length > 1 && currentIndex < routeCoords.length - 1 && bike.speed > 0.1) {
+        let stepKm = (bike.speed / 3600) * dt;
+        coveredKm += stepKm;
+
+        while (stepKm > 0 && currentIndex < routeCoords.length - 1) {
+          const targetLng = routeCoords[currentIndex + 1][0];
+          const targetLat = routeCoords[currentIndex + 1][1];
+          const distToNext = haversineKm(bike.lat, bike.lng, targetLat, targetLng);
+
+          if (distToNext <= stepKm) {
+            stepKm -= distToNext;
+            bike.lat = targetLat;
+            bike.lng = targetLng;
+            currentIndex++;
+          } else {
+            const ratio = stepKm / distToNext;
+            bike.lat += (targetLat - bike.lat) * ratio;
+            bike.lng += (targetLng - bike.lng) * ratio;
+            stepKm = 0;
+          }
+        }
+
+        if (currentIndex < routeCoords.length - 1) {
+          const nextLng = routeCoords[currentIndex + 1][0];
+          const nextLat = routeCoords[currentIndex + 1][1];
+          const roadHeading = calcBearing(bike.lat, bike.lng, nextLat, nextLng);
+
+          if (autoSteer) {
+            const diff = angleDiff(bike.bearing, roadHeading);
+            bike.bearing = (bike.bearing + diff * Math.min(1, dt * 8) + 360) % 360;
+            // Subtle auto-lean on sharp curves
+            if (Math.abs(diff) > 3) lean = Math.max(-10, Math.min(10, diff * 0.4));
+          } else {
+            if (keys.left) bike.bearing = (bike.bearing - 75 * dt + 360) % 360;
+            if (keys.right) bike.bearing = (bike.bearing + 75 * dt) % 360;
+          }
+        } else {
+          bike.speed = 0;
+          document.getElementById('nav-step').textContent = '🏁 Destination Reached!';
+        }
+
+        // Update Closest Turn Instruction
+        for (const step of routeSteps) {
+          if (haversineKm(bike.lat, bike.lng, step.lat, step.lng) < 0.25) {
+            document.getElementById('nav-step').textContent = step.text;
+            break;
+          }
+        }
+
+        const remKm = Math.max(0, totalRouteKm - coveredKm);
+        document.getElementById('nav-dist').textContent = `Remaining: ${remKm.toFixed(1)} km / ${totalRouteKm.toFixed(1)} km`;
+
+        miniMap.setCenter([bike.lng, bike.lat]);
+        miniMarker.setLngLat([bike.lng, bike.lat]);
+        map.jumpTo({ center: [bike.lng, bike.lat], bearing: bike.bearing });
       }
 
-      if (mode === "MAPILLARY" && mlyViewer) {
-        if (keys.left) mlyViewer.moveDir(mapillary.NavigationDirection.TurnLeft).catch(() => {});
-        if (keys.right) mlyViewer.moveDir(mapillary.NavigationDirection.TurnRight).catch(() => {});
-        stepTimer -= dt;
-        if (speed > 8 && stepTimer <= 0) {
-          mlyViewer.moveDir(mapillary.NavigationDirection.Next).catch(() => {});
-          stepTimer = Math.max(0.45, 2.0 - (speed / 70));
-        }
-      } else if (mode === "3D_POV" && mainMap) {
-        if (speed > 0.1) {
-          const kmMoved = (speed / 3600) * dt;
-          const rad = (heading * Math.PI) / 180;
-          pos.lat += (kmMoved * Math.cos(rad)) / 111.32;
-          pos.lng += (kmMoved * Math.sin(rad)) / (111.32 * Math.cos((pos.lat * Math.PI) / 180));
-          miniMap.setCenter([pos.lng, pos.lat]);
-          miniMarker.setLngLat([pos.lng, pos.lat]);
-        }
-        if (speed > 0.1 || keys.left || keys.right) {
-          mainMap.jumpTo({ center: [pos.lng, pos.lat], bearing: heading });
-        }
-      }
-
-      const vibe = speed > 2 ? Math.sin(now * 0.05) * 1.5 : 0;
-      document.getElementById('cockpit').style.transform =
-        `translateX(-50%) translateY(${vibe}px) rotate(${lean}deg)`;
-      document.getElementById('hud-speed').textContent = Math.round(speed);
+      const vibe = bike.speed > 2 ? Math.sin(now * 0.05) * 1.5 : 0;
+      cockpit.style.transform = `translateX(-50%) translateY(${vibe}px) rotate(${lean}deg)`;
+      document.getElementById('hud-speed').textContent = Math.round(bike.speed);
 
       requestAnimationFrame(loop);
     }
 
-    bootRider();
+    requestAnimationFrame(loop);
   </script>
 </body>
 </html>
