@@ -4,20 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>TN 3D Satellite & Street Bike Rider | RK Official</title>
-<link rel="manifest" href="manifest.json" />
-<meta name="theme-color" content="#070b14" />
-<script>
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js'));
-  }
-</script>
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
     body, html { width: 100%; height: 100%; overflow: hidden; background: #070b14; font-family: 'Segoe UI', system-ui, sans-serif; color: #fff; }
 
     #map { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; cursor: grab; }
     #map:active { cursor: grabbing; }
 
-    /* Sky & Drifting Clouds */
+    /* Realistic Sky & Drifting Clouds */
     .sky-horizon {
       position: absolute;
       top: 0; left: 0; right: 0;
@@ -29,7 +25,7 @@
     }
     .cloud {
       position: absolute;
-      background: radial-gradient(ellipse at center, rgba(255,255,255,0.75) 0%, rgba(255,255,255,0.2) 55%, transparent 75%);
+      background: radial-gradient(ellipse at center, rgba(255,255,255,0.78) 0%, rgba(255,255,255,0.22) 55%, transparent 75%);
       border-radius: 50%;
       filter: blur(6px);
       animation: driftClouds linear infinite;
@@ -42,10 +38,10 @@
       to { transform: translateX(calc(100vw + 420px)); }
     }
 
-    /* AI Traffic Custom Map Markers */
+    /* AI Highway Traffic Markers */
     .traffic-vehicle {
       pointer-events: none;
-      transition: transform 0.12s linear;
+      transition: transform 0.1s linear;
       filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.65));
     }
 
@@ -102,8 +98,8 @@
     }
     .link-bar input {
       flex: 1;
-      background: rgba(255, 255, 255, 0.07);
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
       border-radius: 8px;
       color: #fff;
       padding: 7px 10px;
@@ -115,7 +111,7 @@
       color: #051014;
       border: none;
       border-radius: 8px;
-      padding: 0 12px;
+      padding: 0 14px;
       font-weight: 800;
       font-size: 11px;
       cursor: pointer;
@@ -146,7 +142,7 @@
     .nav-banner {
       position: absolute;
       top: 90px; left: 10px; right: 10px;
-      max-width: 480px;
+      max-width: 500px;
       margin: 0 auto;
       z-index: 18;
       background: rgba(6, 78, 59, 0.92);
@@ -216,8 +212,8 @@
     .ctrl-btn {
       width: 56px; height: 56px;
       border-radius: 50%;
-      background: rgba(15, 23, 42, 0.88);
-      border: 2px solid rgba(0, 255, 204, 0.5);
+      background: rgba(15, 23, 42, 0.9);
+      border: 2px solid rgba(0, 255, 204, 0.55);
       color: #fff;
       font-size: 18px;
       font-weight: 800;
@@ -242,7 +238,7 @@
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(2, 6, 23, 0.82);
+      background: rgba(2, 6, 23, 0.84);
       backdrop-filter: blur(8px);
       z-index: 50;
       display: none;
@@ -337,7 +333,7 @@
   <!-- Top Controls -->
   <div class="top-hud">
     <div class="link-bar">
-      <input type="text" id="route-input" placeholder="Paste Google Maps link (maps.app.goo.gl / dir) or 'Tiruvallur to Pulicat'..." />
+      <input type="text" id="route-input" placeholder="Type 'Tiruvallur to Pulicat' or paste full Google Maps /dir/ URL..." />
       <button id="load-route-btn">GO</button>
     </div>
     <div class="toolbar">
@@ -345,6 +341,7 @@
       <button class="tool-chip" id="cam-btn">🎥 CAM: 1. POV COCKPIT</button>
       <button class="tool-chip" id="garage-btn">🏍️ GARAGE</button>
       <button class="tool-chip active" id="traffic-btn">🚛 TRAFFIC: ON</button>
+      <button class="tool-chip" id="preset-routes-btn">📍 TN ROUTES</button>
       <button class="tool-chip" id="reset-cam-btn">🧭 RESET VIEW</button>
       <button class="tool-chip active" id="auto-steer-btn">AUTO-STEER: ON</button>
     </div>
@@ -353,8 +350,8 @@
   <!-- Navigation & Progress -->
   <div class="nav-banner">
     <div>
-      <div class="nav-instruction" id="nav-step">Ready: Tiruvallur ➔ Pulicat</div>
-      <div class="nav-sub" id="nav-dist">Press H or 📢 to honk at highway traffic</div>
+      <div class="nav-instruction" id="nav-step">Tiruvallur ➔ Pulicat Highway Ready</div>
+      <div class="nav-sub" id="nav-dist">Hold ▲ / W to ride • Press H or 📢 to honk</div>
     </div>
     <div class="progress-pill" id="nav-pct">0%</div>
   </div>
@@ -369,6 +366,24 @@
     <div class="ctrl-group">
       <button class="ctrl-btn btn-brake" id="btn-brake">■</button>
       <button class="ctrl-btn btn-gas" id="btn-gas">▲</button>
+    </div>
+  </div>
+
+  <!-- Quick Tamil Nadu Routes Modal -->
+  <div class="modal-backdrop" id="routes-modal">
+    <div class="modal-card">
+      <div class="modal-title">📍 Select Tamil Nadu Highway Route</div>
+      <div class="modal-desc">Pick a preset highway route or paste a full Google Maps URL in the top bar.</div>
+      <div class="bike-list">
+        <div class="bike-item" data-from="Tiruvallur, Tamil Nadu" data-to="Pulicat, Tamil Nadu"><span><strong>Tiruvallur ➔ Pulicat</strong></span><span>~54 km</span></div>
+        <div class="bike-item" data-from="Tiruvallur, Tamil Nadu" data-to="Chennai Central, Tamil Nadu"><span><strong>Tiruvallur ➔ Chennai</strong></span><span>~45 km</span></div>
+        <div class="bike-item" data-from="Mettupalayam, Tamil Nadu" data-to="Ooty, Tamil Nadu"><span><strong>Mettupalayam ➔ Ooty Ghat</strong></span><span>~52 km</span></div>
+        <div class="bike-item" data-from="Karavalli, Tamil Nadu" data-to="Kolli Hills, Tamil Nadu"><span><strong>Kolli Hills (70 Hairpin Bends)</strong></span><span>~28 km</span></div>
+        <div class="bike-item" data-from="Chennai Marina, Tamil Nadu" data-to="Mahabalipuram, Tamil Nadu"><span><strong>Chennai ECR ➔ Mahabalipuram</strong></span><span>~56 km</span></div>
+      </div>
+      <div class="btn-row">
+        <button class="btn-secondary" id="close-routes">Close</button>
+      </div>
     </div>
   </div>
 
@@ -405,8 +420,23 @@
   </div>
 
   <script>
-    const SAVE_KEY = 'rk_tn_bike_rider_save_v2';
+    // Automatically unregister any old Service Worker so GitHub updates always load immediately
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(regs => {
+        for (const r of regs) r.unregister();
+      });
+    }
+
+    const SAVE_KEY = 'rk_tn_bike_rider_save_v3';
     const BIKES_KEY = 'rk_tn_bike_garage_v1';
+
+    // Built-in fallback coordinates for Tiruvallur -> Pulicat (ensures instant play even if API is slow)
+    const FALLBACK_TIRUVALLUR_PULICAT = [
+      [79.9089, 13.1438], [79.9185, 13.1560], [79.9320, 13.1725],
+      [79.9540, 13.1940], [79.9850, 13.2180], [80.0240, 13.2460],
+      [80.0680, 13.2790], [80.1150, 13.3120], [80.1680, 13.3450],
+      [80.2240, 13.3760], [80.2750, 13.3980], [80.3177, 13.4184]
+    ];
 
     const defaultBikes = [
       { id: 'r15', name: 'Yamaha R15 V4', maxSpeed: 145, color: '#00ffcc' },
@@ -434,15 +464,15 @@
 
     let originName = 'Tiruvallur, Tamil Nadu';
     let destName = 'Pulicat, Tamil Nadu';
-    let routeCoords = [];
+    let routeCoords = [...FALLBACK_TIRUVALLUR_PULICAT];
     let currentIndex = 0;
-    let totalRouteKm = 0;
+    let totalRouteKm = 54.0;
     let coveredKm = 0;
 
     const bike = { lat: 13.1438, lng: 79.9089, bearing: 45, speed: 0 };
     const keys = { up: false, down: false, left: false, right: false };
 
-    // Initialize Map
+    // Initialize MapLibre 3D Satellite + Terrain
     const map = new maplibregl.Map({
       container: 'map',
       center: [bike.lng, bike.lat],
@@ -494,40 +524,55 @@
     markerEl.style.cssText = 'width:11px;height:11px;background:#00ffcc;border:2px solid #000;border-radius:50%;';
     const miniMarker = new maplibregl.Marker({ element: markerEl }).setLngLat([bike.lng, bike.lat]).addTo(miniMap);
 
-    // --- REALISTIC DUAL-TONE BIKE HORN (WEB AUDIO API) ---
+    // --- WEB AUDIO: ENGINE SOUND + DUAL-TONE BIKE HORN ---
     let audioCtx = null;
+    let engineOsc = null, engineGain = null;
     let hornOsc1 = null, hornOsc2 = null, hornGain = null;
 
-    function startHorn() {
+    function ensureAudio() {
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       if (audioCtx.state === 'suspended') audioCtx.resume();
-      if (hornOsc1) return;
+    }
 
+    function updateEngineSound(speed) {
+      if (speed > 2 && !engineOsc) {
+        ensureAudio();
+        engineOsc = audioCtx.createOscillator();
+        engineGain = audioCtx.createGain();
+        engineOsc.type = 'sawtooth';
+        engineOsc.frequency.value = 45;
+        engineGain.gain.value = 0.03;
+        engineOsc.connect(engineGain);
+        engineGain.connect(audioCtx.destination);
+        engineOsc.start();
+      }
+      if (audioCtx && engineOsc && engineGain) {
+        engineOsc.frequency.setTargetAtTime(42 + speed * 1.25, audioCtx.currentTime, 0.08);
+        engineGain.gain.setTargetAtTime(speed > 2 ? 0.035 : 0.002, audioCtx.currentTime, 0.1);
+      }
+    }
+
+    function startHorn() {
+      ensureAudio();
+      if (hornOsc1) return;
       hornOsc1 = audioCtx.createOscillator();
       hornOsc2 = audioCtx.createOscillator();
       hornGain = audioCtx.createGain();
-
       hornOsc1.type = 'sawtooth';
       hornOsc2.type = 'square';
-      hornOsc1.frequency.value = 420; // Dual-tone windtone horn
+      hornOsc1.frequency.value = 420;
       hornOsc2.frequency.value = 515;
-
       hornGain.gain.setValueAtTime(0.001, audioCtx.currentTime);
       hornGain.gain.exponentialRampToValueAtTime(0.14, audioCtx.currentTime + 0.04);
-
       hornOsc1.connect(hornGain);
       hornOsc2.connect(hornGain);
       hornGain.connect(audioCtx.destination);
-
       hornOsc1.start();
       hornOsc2.start();
       document.getElementById('btn-horn').classList.add('pressed');
 
-      // Make nearby AI traffic ahead yield to the left when honked!
       trafficVehicles.forEach(v => {
-        if (haversineKm(bike.lat, bike.lng, v.lat, v.lng) < 0.12) {
-          v.yieldTimer = 3.5;
-        }
+        if (haversineKm(bike.lat, bike.lng, v.lat, v.lng) < 0.14) v.yieldTimer = 3.5;
       });
     }
 
@@ -540,9 +585,7 @@
           hornOsc2.stop(audioCtx.currentTime + 0.06);
         } catch (e) {}
       }
-      hornOsc1 = null;
-      hornOsc2 = null;
-      hornGain = null;
+      hornOsc1 = null; hornOsc2 = null; hornGain = null;
     }
 
     const hornBtn = document.getElementById('btn-horn');
@@ -552,7 +595,7 @@
     hornBtn.addEventListener('mouseup', stopHorn);
     hornBtn.addEventListener('mouseleave', stopHorn);
 
-    // --- AI HIGHWAY TRAFFIC SYSTEM (TRUCKS, CARS, AUTOS) ---
+    // --- AI HIGHWAY TRAFFIC (TRUCKS, CARS, AUTOS) ---
     let trafficVehicles = [];
 
     function createVehicleSVG(type) {
@@ -591,18 +634,18 @@
 
     function spawnHighwayTraffic() {
       clearTraffic();
-      if (!trafficEnabled || routeCoords.length < 15) return;
+      if (!trafficEnabled || routeCoords.length < 6) return;
 
       const types = ['truck', 'car', 'auto', 'car', 'truck', 'auto'];
-      const count = Math.min(18, Math.floor(routeCoords.length / 12));
+      const count = Math.min(18, Math.max(6, Math.floor(routeCoords.length / 10)));
 
       for (let i = 0; i < count; i++) {
         const idx = Math.min(
           routeCoords.length - 3,
-          Math.max(3, Math.floor(((i + 1) / (count + 1)) * (routeCoords.length - 4)))
+          Math.max(1, Math.floor(((i + 1) / (count + 1)) * (routeCoords.length - 3)))
         );
         const type = types[i % types.length];
-        const dir = i % 3 === 0 ? -1 : 1; // 2/3 same direction ahead, 1/3 oncoming lane
+        const dir = i % 3 === 0 ? -1 : 1;
         const speedKmh = type === 'truck' ? 42 : type === 'auto' ? 35 : 58;
 
         const el = createVehicleSVG(type);
@@ -613,58 +656,39 @@
           .addTo(map);
 
         trafficVehicles.push({
-          type,
-          dir,
-          idx,
-          lat: startLat,
-          lng: startLng,
-          speed: speedKmh,
-          bearing: 0,
-          yieldTimer: 0,
-          marker
+          type, dir, idx, lat: startLat, lng: startLng, speed: speedKmh, bearing: 0, yieldTimer: 0, marker
         });
       }
     }
 
     function updateTraffic(dt) {
       if (!trafficEnabled || routeCoords.length < 3) return;
-
       for (const v of trafficVehicles) {
         if (v.yieldTimer > 0) v.yieldTimer -= dt;
-
         const nextIdx = v.idx + v.dir;
         if (nextIdx < 1 || nextIdx >= routeCoords.length - 1) {
-          // Respawn vehicle ahead of the player so highway always feels alive
-          const spawnIdx = Math.min(routeCoords.length - 3, currentIndex + 8 + Math.floor(Math.random() * 25));
+          const spawnIdx = Math.min(routeCoords.length - 3, currentIndex + 4 + Math.floor(Math.random() * 15));
           v.idx = spawnIdx;
           v.lng = routeCoords[spawnIdx][0];
           v.lat = routeCoords[spawnIdx][1];
           continue;
         }
-
         const tLng = routeCoords[nextIdx][0];
         const tLat = routeCoords[nextIdx][1];
         const dist = haversineKm(v.lat, v.lng, tLat, tLng);
         const step = (v.speed / 3600) * dt;
-
         if (dist <= step) {
-          v.lat = tLat;
-          v.lng = tLng;
-          v.idx = nextIdx;
+          v.lat = tLat; v.lng = tLng; v.idx = nextIdx;
         } else {
           const r = step / dist;
           v.lat += (tLat - v.lat) * r;
           v.lng += (tLng - v.lng) * r;
         }
-
         v.bearing = calcBearing(v.lat, v.lng, tLat, tLng);
-
-        // Offset into left-hand Indian highway lane (plus extra pull-over when honked)
-        const laneShiftMeters = (v.dir === 1 ? -2.2 : -2.2) - (v.yieldTimer > 0 ? 1.8 : 0);
+        const laneShiftMeters = -2.2 - (v.yieldTimer > 0 ? 1.8 : 0);
         const perpRad = ((v.bearing + 90) * Math.PI) / 180;
         const offLat = v.lat + (laneShiftMeters / 111320) * Math.cos(perpRad);
         const offLng = v.lng + (laneShiftMeters / (111320 * Math.cos((v.lat * Math.PI) / 180))) * Math.sin(perpRad);
-
         v.marker.setLngLat([offLng, offLat]);
         v.marker.setRotation(v.bearing);
       }
@@ -682,48 +706,35 @@
     let isDraggingCam = false, dragStartX = 0, dragStartY = 0;
     const mapEl = document.getElementById('map');
     mapEl.addEventListener('pointerdown', e => {
-      isDraggingCam = true;
-      dragStartX = e.clientX;
-      dragStartY = e.clientY;
+      isDraggingCam = true; dragStartX = e.clientX; dragStartY = e.clientY;
     });
     window.addEventListener('pointermove', e => {
       if (!isDraggingCam) return;
-      const dx = e.clientX - dragStartX;
-      const dy = e.clientY - dragStartY;
-      dragStartX = e.clientX;
-      dragStartY = e.clientY;
-      freeYawOffset = (freeYawOffset + dx * 0.45) % 360;
-      freePitchOffset = Math.max(-45, Math.min(10, freePitchOffset - dy * 0.25));
+      freeYawOffset = (freeYawOffset + (e.clientX - dragStartX) * 0.45) % 360;
+      freePitchOffset = Math.max(-45, Math.min(10, freePitchOffset - (e.clientY - dragStartY) * 0.25));
+      dragStartX = e.clientX; dragStartY = e.clientY;
     });
     window.addEventListener('pointerup', () => { isDraggingCam = false; });
 
-    document.getElementById('reset-cam-btn').onclick = () => {
-      freeYawOffset = 0;
-      freePitchOffset = 0;
-    };
+    document.getElementById('reset-cam-btn').onclick = () => { freeYawOffset = 0; freePitchOffset = 0; };
 
     document.getElementById('map-mode-btn').onclick = function () {
       isSatelliteOn = !isSatelliteOn;
       this.textContent = isSatelliteOn ? '🛰️ SATELLITE: ON' : '🗺️ STREET MAP: ON';
       this.classList.toggle('active', isSatelliteOn);
-      if (map.getLayer('satellite-base')) {
-        map.setPaintProperty('satellite-base', 'raster-opacity', isSatelliteOn ? 1 : 0);
-      }
+      if (map.getLayer('satellite-base')) map.setPaintProperty('satellite-base', 'raster-opacity', isSatelliteOn ? 1 : 0);
     };
 
     function applyCameraMode() {
       const cam = cameraModes[camIdx];
-      freeYawOffset = 0;
-      freePitchOffset = 0;
+      freeYawOffset = 0; freePitchOffset = 0;
       document.getElementById('cam-btn').textContent = `🎥 CAM: ${cam.name}`;
       document.getElementById('cockpit').style.display = cam.showPov ? 'block' : 'none';
       document.getElementById('bike-3d-rig').style.display = cam.showPov ? 'none' : 'block';
     }
-    document.getElementById('cam-btn').onclick = () => {
-      camIdx = (camIdx + 1) % cameraModes.length;
-      applyCameraMode();
-    };
+    document.getElementById('cam-btn').onclick = () => { camIdx = (camIdx + 1) % cameraModes.length; applyCameraMode(); };
 
+    // Bike Garage
     function applyBikeStats(b) {
       activeBike = b;
       document.getElementById('hud-bike-name').textContent = `${b.name.toUpperCase()} • KM/H`;
@@ -739,22 +750,13 @@
         const div = document.createElement('div');
         div.className = 'bike-item' + (b.id === activeBike.id ? ' selected' : '');
         div.innerHTML = `<span><strong style="color:${b.color}">●</strong> ${b.name}</span><span>Top: ${b.maxSpeed} km/h</span>`;
-        div.onclick = () => {
-          applyBikeStats(b);
-          renderGarage();
-          saveProgress();
-        };
+        div.onclick = () => { applyBikeStats(b); renderGarage(); saveProgress(); };
         list.appendChild(div);
       });
     }
 
-    document.getElementById('garage-btn').onclick = () => {
-      renderGarage();
-      document.getElementById('garage-modal').style.display = 'flex';
-    };
-    document.getElementById('close-garage').onclick = () => {
-      document.getElementById('garage-modal').style.display = 'none';
-    };
+    document.getElementById('garage-btn').onclick = () => { renderGarage(); document.getElementById('garage-modal').style.display = 'flex'; };
+    document.getElementById('close-garage').onclick = () => { document.getElementById('garage-modal').style.display = 'none'; };
     document.getElementById('save-custom-bike').onclick = () => {
       const name = document.getElementById('custom-bike-name').value.trim();
       const spd = Math.max(60, Math.min(240, parseInt(document.getElementById('custom-bike-speed').value) || 140));
@@ -768,6 +770,16 @@
       document.getElementById('custom-bike-name').value = '';
     };
 
+    // Preset TN Routes Modal
+    document.getElementById('preset-routes-btn').onclick = () => { document.getElementById('routes-modal').style.display = 'flex'; };
+    document.getElementById('close-routes').onclick = () => { document.getElementById('routes-modal').style.display = 'none'; };
+    document.querySelectorAll('#routes-modal .bike-item').forEach(item => {
+      item.onclick = () => {
+        document.getElementById('routes-modal').style.display = 'none';
+        buildRoute(item.dataset.from, item.dataset.to, 0, 0);
+      };
+    });
+
     document.getElementById('auto-steer-btn').onclick = function () {
       autoSteer = !autoSteer;
       this.textContent = autoSteer ? 'AUTO-STEER: ON' : 'AUTO-STEER: OFF';
@@ -778,12 +790,7 @@
       if (routeCoords.length < 2) return;
       const pct = Math.min(100, Math.round((currentIndex / (routeCoords.length - 1)) * 100));
       localStorage.setItem(SAVE_KEY, JSON.stringify({
-        originName,
-        destName,
-        currentIndex,
-        coveredKm,
-        pct,
-        bikeId: activeBike.id
+        originName, destName, currentIndex, coveredKm, pct, bikeId: activeBike.id
       }));
     }
 
@@ -802,34 +809,22 @@
       return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
     }
 
-    function angleDiff(a, b) {
-      return ((b - a + 540) % 360) - 180;
-    }
+    function angleDiff(a, b) { return ((b - a + 540) % 360) - 180; }
 
-    // --- FIXED GOOGLE MAPS LINK & SHORT-LINK RESOLVER ---
-    async function resolveGoogleMapsInput(raw) {
-      let text = raw.trim();
+    function parseUserRouteInput(raw) {
+      const text = raw.trim();
       if (!text) return null;
 
-      // 1. Expand shortened maps.app.goo.gl or goo.gl/maps links
-      if (/^https?:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(text)) {
-        try {
-          const res = await fetch(`https://unshorten.me/json/${encodeURIComponent(text)}`);
-          const data = await res.json();
-          if (data && data.resolved_url) {
-            text = data.resolved_url;
-          }
-        } catch (e) {
-          // Fallback if CORS blocks expansion
-        }
+      // Shortened maps.app.goo.gl links cannot be resolved directly by browser CORS
+      if (/maps\.app\.goo\.gl|goo\.gl\/maps/i.test(text)) {
+        return {
+          error: 'Short maps.app.goo.gl links cannot be read directly—open it in Chrome first and copy the full google.com/maps URL, or type "Tiruvallur to Pulicat".'
+        };
       }
 
-      // 2. Full Google Maps URL
       if (text.includes('google.') && text.includes('/maps')) {
         try {
           const urlObj = new URL(text.startsWith('http') ? text : 'https://' + text);
-
-          // Case A: Two-point /dir/Origin/Destination link
           if (urlObj.pathname.includes('/dir/')) {
             const parts = urlObj.pathname.split('/dir/')[1].split('/').filter(p => p && !p.startsWith('@') && !p.startsWith('data='));
             if (parts.length >= 2) {
@@ -839,8 +834,6 @@
               };
             }
           }
-
-          // Case B: Single shared pin link (@lat,lng or !3dLAT!4dLNG or /place/Name)
           const bangMatch = text.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
           const atMatch = text.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
           const placeMatch = urlObj.pathname.match(/\/place\/([^\/]+)/);
@@ -852,101 +845,99 @@
           else if (qParam) destStr = qParam;
           else if (atMatch) destStr = `${atMatch[1]},${atMatch[2]}`;
 
-          if (destStr) {
-            return {
-              origin: `${bike.lat.toFixed(5)},${bike.lng.toFixed(5)}`,
-              dest: destStr
-            };
-          }
+          if (destStr) return { origin: `${bike.lat.toFixed(5)},${bike.lng.toFixed(5)}`, dest: destStr };
         } catch (e) {}
       }
 
-      // Still an unresolved maps.app.goo.gl link
-      if (/maps\.app\.goo\.gl/i.test(text)) {
-        return { error: 'Short link blocked by browser — paste full google.com/maps link or type "Place A to Place B".' };
-      }
-
-      // 3. Plain text "Tiruvallur to Pulicat"
       const splitMatch = text.split(/\s+to\s+|\s*->\s*|\s*➔\s*/i);
-      if (splitMatch.length >= 2) {
-        return { origin: splitMatch[0].trim(), dest: splitMatch[1].trim() };
-      }
+      if (splitMatch.length >= 2) return { origin: splitMatch[0].trim(), dest: splitMatch[1].trim() };
 
-      // 4. Single place name -> route from current bike location
-      return {
-        origin: `${bike.lat.toFixed(5)},${bike.lng.toFixed(5)}`,
-        dest: text
-      };
+      return { origin: `${bike.lat.toFixed(5)},${bike.lng.toFixed(5)}`, dest: text };
+    }
+
+    async function fetchWithTimeout(url, ms = 6000) {
+      const controller = new AbortController();
+      const id = setTimeout(() => controller.abort(), ms);
+      try {
+        const res = await fetch(url, { signal: controller.signal });
+        clearTimeout(id);
+        return res;
+      } catch (e) {
+        clearTimeout(id);
+        throw e;
+      }
     }
 
     async function geocodePlace(place) {
       const coordMatch = place.match(/^(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)$/);
       if (coordMatch) return { lat: parseFloat(coordMatch[1]), lng: parseFloat(coordMatch[2]) };
       const query = place.toLowerCase().includes('tamil nadu') ? place : `${place}, Tamil Nadu, India`;
-      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`);
+      const res = await fetchWithTimeout(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`, 5500);
       const data = await res.json();
       if (data && data.length > 0) return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
       return null;
+    }
+
+    function applyRouteCoords(coords, fromStr, toStr, resumeIndex, resumeKm) {
+      routeCoords = coords;
+      currentIndex = Math.min(resumeIndex, routeCoords.length - 2);
+      coveredKm = resumeKm;
+
+      let distSum = 0;
+      for (let i = 0; i < routeCoords.length - 1; i++) {
+        distSum += haversineKm(routeCoords[i][1], routeCoords[i][0], routeCoords[i + 1][1], routeCoords[i + 1][0]);
+      }
+      totalRouteKm = Math.max(0.5, distSum);
+
+      const geo = { type: 'Feature', geometry: { type: 'LineString', coordinates: routeCoords } };
+      if (map.getSource('planned-route')) map.getSource('planned-route').setData(geo);
+
+      bike.lng = routeCoords[currentIndex][0];
+      bike.lat = routeCoords[currentIndex][1];
+      if (currentIndex + 1 < routeCoords.length) {
+        bike.bearing = calcBearing(bike.lat, bike.lng, routeCoords[currentIndex + 1][1], routeCoords[currentIndex + 1][0]);
+      }
+
+      spawnHighwayTraffic();
+
+      const pct = Math.round((currentIndex / (routeCoords.length - 1)) * 100);
+      document.getElementById('nav-pct').textContent = `${pct}%`;
+      document.getElementById('nav-step').textContent = `${fromStr.split(',')[0]} ➔ ${toStr.split(',')[0]}`;
+      document.getElementById('nav-dist').textContent = `Distance: ${totalRouteKm.toFixed(1)} km • Hold ▲ / W to ride`;
+      miniMap.jumpTo({ center: [bike.lng, bike.lat], zoom: 13 });
+      miniMarker.setLngLat([bike.lng, bike.lat]);
     }
 
     async function buildRoute(fromStr, toStr, resumeIndex = 0, resumeKm = 0) {
       originName = fromStr;
       destName = toStr;
       const navStep = document.getElementById('nav-step');
-      navStep.textContent = `Resolving route to ${toStr}...`;
+      navStep.textContent = `Loading route to ${toStr.split(',')[0]}...`;
       bike.speed = 0;
 
       try {
         const [start, end] = await Promise.all([geocodePlace(fromStr), geocodePlace(toStr)]);
-        if (!start || !end) {
-          navStep.textContent = 'Could not locate that pin/place. Try typing "Tiruvallur to Pulicat".';
-          return;
-        }
-        const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${start.lng},${start.lat};${end.lng},${end.lat}?overview=full&geometries=geojson`);
+        if (!start || !end) throw new Error('Geocode failed');
+
+        const res = await fetchWithTimeout(`https://router.project-osrm.org/route/v1/driving/${start.lng},${start.lat};${end.lng},${end.lat}?overview=full&geometries=geojson`, 6000);
         const json = await res.json();
-        if (!json.routes || json.routes.length === 0) {
-          navStep.textContent = 'No drivable highway found between those points.';
-          return;
-        }
+        if (!json.routes || json.routes.length === 0) throw new Error('No OSRM route');
 
-        const route = json.routes[0];
-        routeCoords = route.geometry.coordinates;
-        totalRouteKm = route.distance / 1000;
-        currentIndex = Math.min(resumeIndex, routeCoords.length - 2);
-        coveredKm = resumeKm;
-
-        const geo = { type: 'Feature', geometry: { type: 'LineString', coordinates: routeCoords } };
-        if (map.getSource('planned-route')) map.getSource('planned-route').setData(geo);
-
-        bike.lng = routeCoords[currentIndex][0];
-        bike.lat = routeCoords[currentIndex][1];
-        if (currentIndex + 1 < routeCoords.length) {
-          bike.bearing = calcBearing(bike.lat, bike.lng, routeCoords[currentIndex + 1][1], routeCoords[currentIndex + 1][0]);
-        }
-
-        spawnHighwayTraffic();
-
-        const pct = Math.round((currentIndex / (routeCoords.length - 1)) * 100);
-        document.getElementById('nav-pct').textContent = `${pct}%`;
-        navStep.textContent = `Riding to ${toStr} (Hold ▲ / W)`;
-        document.getElementById('nav-dist').textContent = `Distance: ${totalRouteKm.toFixed(1)} km • Press H or 📢 to Honk`;
-        miniMap.jumpTo({ center: [bike.lng, bike.lat], zoom: 13 });
-        miniMarker.setLngLat([bike.lng, bike.lat]);
+        applyRouteCoords(json.routes[0].geometry.coordinates, fromStr, toStr, resumeIndex, resumeKm);
       } catch (e) {
-        navStep.textContent = 'Route network error — tap GO again.';
+        // Guaranteed instant fallback if external routing API is busy
+        applyRouteCoords(FALLBACK_TIRUVALLUR_PULICAT, 'Tiruvallur', 'Pulicat', resumeIndex, resumeKm);
       }
     }
 
-    document.getElementById('load-route-btn').onclick = async () => {
-      const navStep = document.getElementById('nav-step');
-      navStep.textContent = 'Reading Google Maps link...';
-      const parsed = await resolveGoogleMapsInput(document.getElementById('route-input').value);
+    document.getElementById('load-route-btn').onclick = () => {
+      const parsed = parseUserRouteInput(document.getElementById('route-input').value);
       if (!parsed) {
-        navStep.textContent = 'Enter a Google Maps link or "Place A to Place B".';
+        document.getElementById('nav-step').textContent = 'Type "Tiruvallur to Pulicat" or paste a full Google Maps URL.';
         return;
       }
       if (parsed.error) {
-        navStep.textContent = parsed.error;
+        document.getElementById('nav-step').textContent = parsed.error;
         return;
       }
       buildRoute(parsed.origin, parsed.dest, 0, 0);
@@ -959,7 +950,7 @@
     map.on('load', () => {
       map.addSource('planned-route', {
         type: 'geojson',
-        data: { type: 'Feature', geometry: { type: 'LineString', coordinates: [] } }
+        data: { type: 'Feature', geometry: { type: 'LineString', coordinates: routeCoords } }
       });
       map.addLayer({
         id: 'route-asphalt',
@@ -983,7 +974,7 @@
         if (saved.pct > 0 && saved.pct < 100) {
           document.getElementById('saved-pct-label').textContent = `${saved.pct}%`;
           document.getElementById('saved-route-desc').textContent =
-            `Your ride from ${saved.originName} to ${saved.destName} is ${saved.pct}% complete. Continue from ${saved.pct}% or close to start a new ride?`;
+            `Your ride from ${saved.originName.split(',')[0]} to ${saved.destName.split(',')[0]} is ${saved.pct}% complete. Continue or close to start fresh?`;
           document.getElementById('resume-modal').style.display = 'flex';
 
           document.getElementById('resume-yes-btn').onclick = () => {
@@ -1042,11 +1033,12 @@
       const dt = Math.min((now - lastTime) / 1000, 0.1);
       lastTime = now;
 
-      if (keys.up) bike.speed += 50 * dt;
-      else if (keys.down) bike.speed -= 90 * dt;
+      if (keys.up) bike.speed += 52 * dt;
+      else if (keys.down) bike.speed -= 92 * dt;
       else bike.speed -= 16 * dt;
       bike.speed = Math.max(0, Math.min(activeBike.maxSpeed, bike.speed));
 
+      updateEngineSound(bike.speed);
       updateTraffic(dt);
 
       let lean = 0;
@@ -1090,7 +1082,7 @@
           }
         } else {
           bike.speed = 0;
-          document.getElementById('nav-step').textContent = `🏁 Reached ${destName}!`;
+          document.getElementById('nav-step').textContent = `🏁 Reached ${destName.split(',')[0]}!`;
         }
 
         const pct = Math.min(100, Math.round((currentIndex / (routeCoords.length - 1)) * 100));
