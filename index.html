@@ -448,12 +448,12 @@
     let activeBike = garageBikes[0];
 
     const cameraModes = [
-      { name: '1. POV COCKPIT', pitch: 82, zoom: 19.3, bearingOffset: 0, showPov: true, bikeRot: 0 },
-      { name: '2. CHASE BEHIND', pitch: 72, zoom: 18.5, bearingOffset: 0, showPov: false, bikeRot: 0 },
-      { name: '3. FRONT VIEW', pitch: 74, zoom: 18.7, bearingOffset: 180, showPov: false, bikeRot: 180 },
-      { name: '4. LEFT SIDE', pitch: 75, zoom: 18.8, bearingOffset: 90, showPov: false, bikeRot: -90 },
-      { name: '5. RIGHT SIDE', pitch: 75, zoom: 18.8, bearingOffset: -90, showPov: false, bikeRot: 90 },
-      { name: '6. TOP SATELLITE', pitch: 15, zoom: 17.6, bearingOffset: 0, showPov: false, bikeRot: 0 }
+      { name: '1. POV COCKPIT', pitch: 80, zoom: 17.6, bearingOffset: 0, showPov: true, bikeRot: 0 },
+      { name: '2. CHASE BEHIND', pitch: 72, zoom: 17.4, bearingOffset: 0, showPov: false, bikeRot: 0 },
+      { name: '3. FRONT VIEW', pitch: 74, zoom: 17.5, bearingOffset: 180, showPov: false, bikeRot: 180 },
+      { name: '4. LEFT SIDE', pitch: 75, zoom: 17.5, bearingOffset: 90, showPov: false, bikeRot: -90 },
+      { name: '5. RIGHT SIDE', pitch: 75, zoom: 17.5, bearingOffset: -90, showPov: false, bikeRot: 90 },
+      { name: '6. TOP SATELLITE', pitch: 15, zoom: 16.2, bearingOffset: 0, showPov: false, bikeRot: 0 }
     ];
     let camIdx = 0;
     let freeYawOffset = 0;
@@ -476,8 +476,8 @@
     const map = new maplibregl.Map({
       container: 'map',
       center: [bike.lng, bike.lat],
-      zoom: 19.3,
-      pitch: 82,
+      zoom: 17.6,
+      pitch: 80,
       bearing: 45,
       interactive: false,
       style: {
@@ -486,12 +486,14 @@
           satellite: {
             type: 'raster',
             tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
-            tileSize: 256
+            tileSize: 256,
+            maxzoom: 17
           },
           streets: {
             type: 'raster',
             tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-            tileSize: 256
+            tileSize: 256,
+            maxzoom: 18
           },
           awsDem: {
             type: 'raster-dem',
@@ -508,7 +510,6 @@
         terrain: { source: 'awsDem', exaggeration: 1.35 }
       }
     });
-
     const miniMap = new maplibregl.Map({
       container: 'mini-map',
       center: [bike.lng, bike.lat],
